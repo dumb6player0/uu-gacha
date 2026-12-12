@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UU Gacha</title>
+  <link rel="stylesheet" href="style.css?v=34" />
+</head>
+<body>
+  <div class="game-container">
+    <header class="header">
+      <h1 class="game-title"><img class="site-logo" src="assets/logo.png" alt="UU Gacha" /></h1>
+      <div class="player-stats">
+        <div class="stat">
+          <span class="stat-label"><img class="gem-icon" src="assets/diamond.png" alt="Gems" /></span>
+          <span class="stat-value" id="gems">500</span>
+        </div>
+        <div class="stat divider"></div>
+        <div class="stat">
+          <span class="stat-label">Collection</span>
+          <span class="stat-value" id="collection-count">0 / 30</span>
+        </div>
+      </div>
+      <div class="header-middle">
+        <button class="btn btn-outline header-btn" id="accounts-btn">💬 Discord</button>
+        <button class="btn btn-outline header-btn" id="admin-btn">🔒 Admin</button>
+      </div>
+      <div class="header-actions">
+        <button class="btn btn-outline header-btn invite-btn" id="invite-claim-btn" style="display:none;">🎁 Invite +500 <img class="gem-icon" src="assets/diamond.png" alt="Gems" /></button>
+        <span class="regen-timer" id="regen-timer">Next <img class="gem-icon" src="assets/diamond.png" alt="gem" /> in 0:00</span>
+        <button class="btn btn-outline header-btn" id="daily-gems-btn">Daily <img class="gem-icon" src="assets/diamond.png" alt="Gems" /> +1000</button>
+      </div>
+    </header>
+
+    <main id="main-view">
+      <!-- Pack shop -->
+      <section class="pack-section">
+        <div class="pack-card" id="pack-card">
+          <div class="pack-layout">
+            <div class="pack-art-col">
+              <div class="pack-art" id="pack-art"></div>
+              <div class="pack-nav-row">
+                <button class="pack-nav-btn" id="pack-prev">‹</button>
+                <button class="pack-nav-btn" id="pack-next">›</button>
+              </div>
+            </div>
+            <div class="pack-info">
+              <div class="pack-header">
+                <h2 id="pack-display-name">Basic Pack</h2>
+                <span class="pack-cost" id="pack-display-cost">100 <img class="gem-icon" src="assets/diamond.png" alt="Gems" /></span>
+              </div>
+              <div class="pack-body">
+                <p class="pack-desc" id="pack-desc">Contains 5 random cards. Guaranteed at least 1 Rare or better!</p>
+                <div class="pack-chances" id="pack-chances">
+                  <div class="chance-row" id="pack-rarity-chances"></div>
+                  <div class="chance-row" id="pack-edition-chances"></div>
+                </div>
+                <div class="pack-preview" id="pack-preview"></div>
+              </div>
+              <button class="pull-btn" id="pull-btn">Open Pack</button>
+              <div class="bulk-controls" id="bulk-controls" style="display:none;">
+                <button class="qty-btn" id="qty-minus">−</button>
+                <span class="qty-value" id="qty-value">5</span>
+                <button class="qty-btn" id="qty-plus">+</button>
+                <input type="number" id="qty-input" min="1" max="20" value="5" />
+                <span class="qty-cost" id="qty-cost">5 packs · 500 <img class="gem-icon" src="assets/diamond.png" alt="gems" /></span>
+              </div>
+              <button class="pull-btn" id="bulk-btn">Bulk Open</button>
+              <span class="pack-disabled" id="pack-disabled" style="display:none;">Not enough <img class="gem-icon" src="assets/diamond.png" alt="gems" /></span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Collection -->
+      <section class="collection-section">
+        <div class="collection-title-row">
+          <h2>My Collection</h2>
+          <span class="collection-progress-text" id="collection-progress-text">0% · 0 of 0 cards</span>
+        </div>
+        <div class="collection-progress-bar" role="progressbar" aria-label="Collection progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="collection-progress-bar">
+          <div class="collection-progress-fill" id="collection-progress-fill"></div>
+        </div>
+        <div class="collection-filters rarity-filters">
+          <button class="filter-btn active" data-filter="all">All</button>
+          <button class="filter-btn" data-filter="Common">Common</button>
+          <button class="filter-btn" data-filter="Uncommon">Uncommon</button>
+          <button class="filter-btn" data-filter="Rare">Rare</button>
+          <button class="filter-btn" data-filter="Epic">Epic</button>
+          <button class="filter-btn" data-filter="Legendary">Legendary</button>
+          <button class="filter-btn" data-filter="Mythic">Mythic</button>
+        </div>
+        <div class="collection-filters edition-filters">
+          <button class="filter-btn active" data-edition-filter="all">All Editions</button>
+          <button class="filter-btn" data-edition-filter="standard">Standard</button>
+          <button class="filter-btn" data-edition-filter="Foil">Foil</button>
+          <button class="filter-btn" data-edition-filter="Holo">Holo</button>
+          <button class="filter-btn" data-edition-filter="FullArt">FullArt</button>
+          <button class="filter-btn" data-edition-filter="Golden">Golden</button>
+          <button class="filter-btn" data-edition-filter="Signed">Signed</button>
+        </div>
+        <div class="collection-search-row">
+          <span class="collection-search-icon" aria-hidden="true">🔍</span>
+          <input type="text" id="collection-search" class="collection-search-input" placeholder="Search cards by name, type, rarity, edition, flavor…" aria-label="Search collection" />
+          <button class="btn btn-outline" id="collection-search-clear" style="display:none;">Clear</button>
+        </div>
+        <div style="display:flex; gap:10px; align-items:flex-start; flex-wrap:wrap; margin-bottom:16px;">
+          <select id="sort-select" style="padding:8px; border-radius:0; background:#262626; color:#f5f5f5; border:1px solid #404040;">
+            <option value="rarity">Rarest</option>
+            <option value="az">A-Z</option>
+            <option value="recent">Recently pulled</option>
+            <option value="mostcopies">Most copies</option>
+            <option value="edition">Edition</option>
+          </select>
+          <button class="btn sell-btn" id="sell-duplicates-btn" title="Sell extra copies of standard (no-edition) cards, keeping one copy of each">Sell All Duplicates</button>
+        </div>
+        <p id="empty-collection" style="display:none;">Your collection is empty. Open some packs!</p>
+        <div class="collection-grid" id="collection-grid"></div>
+        <div id="pagination-controls">
+          <button class="btn btn-outline" id="page-left">←</button>
+          <span id="page-indicator">Page 1 of 1</span>
+          <button class="btn btn-outline" id="page-right">→</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Pack opening reveal (its own page, like Accounts/Admin) -->
+  <div id="reveal-page" class="page-view" style="display:none;">
+    <section class="reveal-section" id="reveal-section">
+      <div id="pack-intro" style="display:none;"><div id="pack-intro-art"></div></div>
+      <h2 id="reveal-title">Click each card to reveal!</h2>
+      <div class="card-grid" id="card-grid"></div>
+      <div class="reveal-controls">
+        <button class="btn btn-outline" id="flip-all-btn" style="display:none;">Flip All</button>
+        <button class="btn" id="collect-btn" style="display:none;">Add to Collection</button>
+        <button class="btn btn-outline" id="reopen-btn" style="display:none;">Open Another Pack</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Card detail popup (click a card in the collection) -->
+  <div id="card-detail-modal" class="card-detail-modal" style="display:none;">
+    <div class="card-detail-dialog">
+      <button class="pack-nav-btn card-detail-close" id="card-detail-close-btn" title="Close">×</button>
+      <div id="card-detail-art"></div>
+      <div id="card-detail-info"></div>
+    </div>
+  </div>
+
+  <!-- Sell All Duplicates confirmation popup -->
+  <div id="sell-confirm-modal" class="card-detail-modal" style="display:none;">
+    <div class="confirm-dialog">
+      <h3 class="confirm-title">Sell All Duplicates?</h3>
+      <p class="confirm-message" id="sell-confirm-message"></p>
+      <div class="confirm-actions">
+        <button class="btn btn-outline" id="sell-confirm-cancel-btn">Cancel</button>
+        <button class="btn sell-btn" id="sell-confirm-ok-btn">Sell Duplicates</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="accounts-page" class="page-view" style="display:none;">
+    <div class="account-dialog page-dialog">
+      <div class="account-dialog-header">
+        <h2>💬 Discord</h2>
+        <button class="btn btn-outline" id="account-back-btn">← Back to Game</button>
+      </div>
+      <p class="account-note">Link your Discord account to verify it's really you. Your <img class="gem-icon" src="assets/diamond.png" alt="gems" /> &amp; collection stay saved in this browser — Discord is only used for identity. (Needs the server from DISCORD_SETUP.md running.)</p>
+
+      <div id="discord-profile"></div>
+      <p id="discord-status" class="account-note">Not linked.</p>
+      <div class="account-form-row">
+        <button class="btn btn-primary" id="discord-link-btn">Link with Discord</button>
+        <button class="btn btn-outline" id="discord-unlink-btn">Unlink</button>
+      </div>
+
+      <h3>👥 Friends</h3>
+      <div id="friends-section">
+        <p class="account-note" id="friends-locked">Link your Discord account to use friends.</p>
+        <div id="friends-content" style="display:none;">
+          <p class="account-note">Send this link to a friend — when they open it while linked to Discord, you'll be added to each other's friends list:</p>
+          <div class="account-form-row">
+            <input type="text" id="friend-link-input" readonly />
+            <button class="btn btn-outline" id="friend-copy-btn">Copy link</button>
+          </div>
+          <p class="account-note">🎁 Invite link: when a brand-new player opens it and links Discord, you get <strong>+500 <img class="gem-icon" src="assets/diamond.png" alt="gems" /></strong> (once per invited player). Claim rewards with the gold Invite button in the top bar:</p>
+          <div class="account-form-row">
+            <input type="text" id="invite-link-input" readonly />
+            <button class="btn btn-outline" id="invite-copy-btn">Copy link</button>
+          </div>
+          <div id="friends-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin dashboard (LOCAL password gate — not server-secure).
+       The card pool is stored in this browser and shared by all local accounts. -->
+  <div id="admin-page" class="page-view" style="display:none;">
+    <div class="account-dialog page-dialog">
+      <div class="account-dialog-header">
+        <h2>🔒 Admin Dashboard</h2>
+        <button class="btn btn-outline" id="admin-back-btn">← Back to Game</button>
+      </div>
+      <p class="account-note">Manage the card pool (all accounts share it). Local-only: the password is stored as a hash in this browser — this is a convenience lock, not real server security.</p>
+
+      <div id="admin-pw-section">
+        <h3>Unlock</h3>
+        <p class="account-note" id="admin-pw-hint">Enter the admin password. If none is set yet, you'll be asked to set one.</p>
+        <div class="account-form-row">
+          <label for="admin-pw-input">Password</label>
+          <input type="password" id="admin-pw-input" placeholder="Admin password" />
+          <button class="btn btn-primary" id="admin-auth-btn">Unlock</button>
+        </div>
+      </div>
+
+      <div id="admin-dash-section" style="display:none;">
+        <div class="account-form-row">
+          <span id="admin-pool-summary" class="account-note" style="margin:0;"></span>
+          <span style="flex:1;"></span>
+          <button class="btn btn-outline" id="admin-lock-btn">Lock</button>
+        </div>
+
+        <h3>💎 Grant to active account</h3>
+        <p class="account-note">These go to the currently active account (<span id="admin-active-account-name"></span>) and are saved immediately.</p>
+        <div class="account-form-row">
+          <label for="admin-grant-gems-input"><img class="gem-icon" src="assets/diamond.png" alt="Gems" /></label>
+          <input type="number" id="admin-grant-gems-input" min="1" step="1" placeholder="e.g. 1000" style="width:140px;" />
+          <button class="btn btn-primary" id="admin-grant-gems-btn">Add <img class="gem-icon" src="assets/diamond.png" alt="Gems" /></button>
+        </div>
+        <div class="account-form-row">
+          <label for="admin-grant-card-select">Card</label>
+          <select id="admin-grant-card-select" style="flex:1; min-width:180px;"></select>
+        </div>
+        <div class="account-form-row">
+          <label for="admin-grant-edition-select">Edition</label>
+          <select id="admin-grant-edition-select">
+            <option value="">Standard (no edition)</option>
+            <option>Foil</option>
+            <option>Holo</option>
+            <option>FullArt</option>
+            <option>Golden</option>
+            <option>Signed</option>
+          </select>
+          <label for="admin-grant-copies-input" style="min-width:auto;">Copies</label>
+          <input type="number" id="admin-grant-copies-input" min="1" max="999" step="1" value="1" style="width:80px;" />
+          <button class="btn btn-primary" id="admin-grant-card-btn">Add Card to Collection</button>
+        </div>
+
+        <h3>Add a card</h3>
+        <div class="account-form-row">
+          <label for="admin-card-name">Name</label>
+          <input type="text" id="admin-card-name" maxlength="40" placeholder="Card name" />
+        </div>
+        <div class="account-form-row">
+          <label for="admin-card-rarity">Rarity</label>
+          <select id="admin-card-rarity">
+            <option>Common</option>
+            <option>Uncommon</option>
+            <option>Rare</option>
+            <option>Epic</option>
+            <option>Legendary</option>
+            <option>Mythic</option>
+          </select>
+          <label for="admin-card-type">Type</label>
+          <select id="admin-card-type">
+            <option>Character</option>
+            <option>Weapon</option>
+            <option>Spell</option>
+            <option>Item</option>
+            <option>Artifact</option>
+          </select>
+        </div>
+        <div class="account-form-row">
+          <label for="admin-card-flavor">Flavor text</label>
+          <input type="text" id="admin-card-flavor" maxlength="80" placeholder="Optional flavor text" />
+        </div>
+        <div class="account-form-row">
+          <label for="admin-card-img">Image URL</label>
+          <input type="text" id="admin-card-img" placeholder="https://… (direct image link)" />
+        </div>
+        <div class="account-form-row">
+          <label for="admin-img-file">…or upload</label>
+          <input type="file" id="admin-img-file" accept="image/*" />
+        </div>
+        <div id="admin-img-preview" style="display:none; margin:4px 0 12px;"></div>
+        <button class="btn btn-primary" id="admin-add-btn">Add Card</button>
+
+        <h3>Card pool</h3>
+        <div class="account-form-row">
+          <label for="admin-list-filter">Show</label>
+          <select id="admin-list-filter">
+            <option value="all">All rarities</option>
+            <option>Common</option>
+            <option>Uncommon</option>
+            <option>Rare</option>
+            <option>Epic</option>
+            <option>Legendary</option>
+            <option>Mythic</option>
+          </select>
+        </div>
+        <div id="admin-card-list"></div>
+
+        <h3>📦 Packs</h3>
+        <div id="admin-pack-list"></div>
+
+        <h3 id="admin-pack-form-title">Add a pack</h3>
+        <div class="account-form-row">
+          <label for="admin-pack-name">Pack name</label>
+          <input type="text" id="admin-pack-name" maxlength="40" placeholder="Pack name" />
+        </div>
+        <div class="account-form-row">
+          <label for="admin-pack-cost">Price (<img class="gem-icon" src="assets/diamond.png" alt="gems" />)</label>
+          <input type="number" id="admin-pack-cost" min="0" step="10" value="100" style="width:110px;" />
+          <label for="admin-pack-size" style="min-width:auto;">Cards per pack</label>
+          <input type="number" id="admin-pack-size" min="1" max="20" step="1" value="5" style="width:80px;" />
+        </div>
+        <div class="account-form-row">
+          <label for="admin-pack-desc">Description</label>
+          <input type="text" id="admin-pack-desc" maxlength="140" placeholder="Optional pack description" />
+        </div>
+        <div class="account-form-row">
+          <label for="admin-pack-img">Pack image URL</label>
+          <input type="text" id="admin-pack-img" maxlength="2000" placeholder="Optional — leave blank for the default pack art" />
+        </div>
+        <div class="account-form-row" style="align-items:flex-start;">
+          <label>Rarity % <span class="account-note">(blank = use global odds; 0 = never)</span></label>
+        </div>
+        <div class="account-form-row" style="flex-wrap:wrap;">
+          <label for="admin-pack-rate-common">Common</label>
+          <input type="number" id="admin-pack-rate-common" min="0" step="0.01" placeholder="global" style="width:80px;" />
+          <label for="admin-pack-rate-uncommon">Uncommon</label>
+          <input type="number" id="admin-pack-rate-uncommon" min="0" step="0.01" placeholder="global" style="width:80px;" />
+          <label for="admin-pack-rate-rare">Rare</label>
+          <input type="number" id="admin-pack-rate-rare" min="0" step="0.01" placeholder="global" style="width:80px;" />
+        </div>
+        <div class="account-form-row" style="flex-wrap:wrap;">
+          <label for="admin-pack-rate-epic">Epic</label>
+          <input type="number" id="admin-pack-rate-epic" min="0" step="0.01" placeholder="global" style="width:80px;" />
+          <label for="admin-pack-rate-legendary">Legendary</label>
+          <input type="number" id="admin-pack-rate-legendary" min="0" step="0.01" placeholder="global" style="width:80px;" />
+          <label for="admin-pack-rate-mythic">Mythic</label>
+          <input type="number" id="admin-pack-rate-mythic" min="0" step="0.01" placeholder="global" style="width:80px;" />
+        </div>
+        <div class="account-form-row" style="align-items:flex-start;">
+          <label>Card pool <span id="admin-pack-cards-count" class="account-note"></span></label>
+        </div>
+        <p class="account-note">Check the cards this pack can contain. Leave all unchecked = all cards in the pool.</p>
+        <div id="admin-pack-cards-box" class="pack-cards-box"></div>
+        <div class="account-form-row" style="margin-top:12px;">
+          <button class="btn btn-primary" id="admin-pack-save-btn">Save Pack</button>
+          <button class="btn btn-outline" id="admin-pack-cancel-btn">Cancel</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js?v=34"></script>
+</body>
+</html>

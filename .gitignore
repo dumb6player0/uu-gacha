@@ -1,0 +1,13 @@
+# Secrets — NEVER commit these (see DISCORD_SETUP.md)
+.env
+friends.json
+
+# Local pack-art backups
+*.bak
+*.bak2
+
+# Backend only — not part of the static GitHub Pages site
+discord-server.js
+
+# Tooling
+.claude/
