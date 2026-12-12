@@ -2403,6 +2403,13 @@ function init() {
     updateBulkLabel();
   });
 
+  // Logo in the top bar = home button (back to the main menu from any page)
+  $('#logo-btn').addEventListener('click', () => {
+    showView('main');
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+    window.scrollTo(0, 0);
+  });
+
   // Discord linking (the only account feature — no local multi-accounts)
   $('#accounts-btn').addEventListener('click', openAccountManager);
   $('#account-back-btn').addEventListener('click', closeAccountManager);
