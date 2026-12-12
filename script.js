@@ -1288,13 +1288,19 @@ function linkDiscord(username) {
      POST /api/discord/logout  -> clears the session cookie
    When no backend answers (static/file:// hosting), linking falls back to
    the old behaviour: typing a username just labels the local profile. */
+/* Backend base URL (config.js): '' = same origin; otherwise the hosted
+   backend origin, e.g. 'https://uu-gacha-discord.onrender.com'. The login
+   redirect must be a TOP-LEVEL navigation to the backend origin (cookies
+   are first-party there), while the JSON calls use fetch with credentials. */
+const DISCORD_API_BASE = (((window.UU_GACHA_CONFIG || {}).DISCORD_BACKEND) || '').replace(/\/+$/, '');
+
 let discordOAuthAvailable = null; // null=unknown, true/false after probing /api/discord/me
 let discordOAuthUser = null;      // { id, username, avatar } when signed in
 
 async function probeDiscordOAuth() {
   if (location.protocol !== 'http:' && location.protocol !== 'https:') return false;
   try {
-    const r = await fetch('/api/discord/me', { credentials: 'include' });
+    const r = await fetch(`${DISCORD_API_BASE}/api/discord/me`, { credentials: 'include' });
     if (r.status === 404) { discordOAuthAvailable = false; return false; }
     discordOAuthAvailable = true;
     discordOAuthUser = r.ok ? (await r.json()).user || null : null;
@@ -1327,12 +1333,12 @@ async function refreshDiscordOAuth(state) {
 
 function startDiscordLogin() {
   location.hash = 'accounts'; // return to the Accounts tab after the round-trip
-  location.href = '/api/discord/login';
+  location.href = `${DISCORD_API_BASE}/api/discord/login`;
 }
 
 async function unlinkDiscord() {
   if (discordOAuthAvailable && discordOAuthUser) {
-    try { await fetch('/api/discord/logout', { method: 'POST', credentials: 'include' }); } catch (e) { /* local unlink below anyway */ }
+    try { await fetch(`${DISCORD_API_BASE}/api/discord/logout`, { method: 'POST', credentials: 'include' }); } catch (e) { /* local unlink below anyway */ }
     discordOAuthUser = null;
   }
   linkDiscord('');
@@ -1410,7 +1416,7 @@ async function loadFriends(force) {
   if (!discordOAuthUser) { discordFriends = null; renderFriends(); return; }
   if (discordFriends !== null && !force) return;
   try {
-    const r = await fetch('/api/discord/friends', { credentials: 'include' });
+    const r = await fetch(`${DISCORD_API_BASE}/api/discord/friends`, { credentials: 'include' });
     discordFriends = r.ok ? (await r.json()).friends || [] : null;
   } catch (e) { discordFriends = null; }
   renderFriends();
@@ -1458,7 +1464,7 @@ function renderFriends() {
 
 async function addFriendById(friendId, announce) {
   try {
-    const r = await fetch('/api/discord/friends/add', {
+    const r = await fetch(`${DISCORD_API_BASE}/api/discord/friends/add`, {
       method: 'POST', credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ friendId }),
@@ -1478,7 +1484,7 @@ async function addFriendById(friendId, announce) {
 async function removeFriend(friendId) {
   const target = (discordFriends || []).find(f => f.id === friendId);
   try {
-    const r = await fetch('/api/discord/friends/remove', {
+    const r = await fetch(`${DISCORD_API_BASE}/api/discord/friends/remove`, {
       method: 'POST', credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ friendId }),
@@ -1542,17 +1548,25 @@ async function handlePendingInviteLink() {
     return;
   }
   try {
-    await fetch(`/api/discord/invite/pending?inviter=${m[1]}`, { credentials: 'include' });
+    await fetch(`${DISCORD_API_BASE}/api/discord/invite/pending?inviter=${m[1]}`, { credentials: 'include' });
   } catch (e) { /* server unreachable — nothing to register */ }
 }
 
 async function checkInviteJoinedToast() {
-  const m = document.cookie.match(/(?:^|;\s*)invite_joined=(\d{17,20})/);
+  // Hosted backend (backend on another domain): the server passes the
+  // inviter id as ?invite_joined=… because the game origin can't read
+  // cookies set on the backend domain. Local same-origin play uses the
+  // readable cookie instead.
+  const param = new URLSearchParams(location.search).get('invite_joined');
+  const m = param && /^\d{17,20}$/.test(param)
+    ? [param, param]
+    : document.cookie.match(/(?:^|;\s*)invite_joined=(\d{17,20})/);
   if (!m) return;
   document.cookie = 'invite_joined=; Path=/; Max-Age=0; SameSite=Lax';
+  if (param) history.replaceState(null, '', location.pathname + location.hash);
   let name = '';
   try {
-    const r = await fetch(`/api/discord/user/${m[1]}`, { credentials: 'include' });
+    const r = await fetch(`${DISCORD_API_BASE}/api/discord/user/${m[1]}`, { credentials: 'include' });
     if (r.ok) name = (await r.json()).user.username;
   } catch (e) { /* fall through to generic message */ }
   showToast(name ? `Welcome! You joined via @${name}'s invite link 🎁` : 'Welcome! You joined via an invite link 🎁', 'success');
@@ -1562,7 +1576,7 @@ async function loadInviteBalance(force) {
   if (!discordOAuthUser) { inviteBalance = 0; inviteBalanceLoaded = false; updateInviteButton(); return; }
   if (inviteBalanceLoaded && !force) return;
   try {
-    const r = await fetch('/api/discord/invite/balance', { credentials: 'include' });
+    const r = await fetch(`${DISCORD_API_BASE}/api/discord/invite/balance`, { credentials: 'include' });
     inviteBalance = r.ok ? (await r.json()).balance || 0 : 0;
     inviteBalanceLoaded = true;
   } catch (e) { inviteBalance = 0; }
@@ -1584,7 +1598,7 @@ async function claimInviteReward() {
   if (!discordOAuthUser) return;
   let amount = 0;
   try {
-    const r = await fetch('/api/discord/invite/claim', { method: 'POST', credentials: 'include' });
+    const r = await fetch(`${DISCORD_API_BASE}/api/discord/invite/claim`, { method: 'POST', credentials: 'include' });
     amount = r.ok ? (await r.json()).claimed || 0 : 0;
   } catch (e) { showToast('Could not reach the Discord server.', 'warn'); return; }
   inviteBalance = 0;

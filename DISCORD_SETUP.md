@@ -46,18 +46,49 @@ Then open <http://localhost:3000> (not the file directly — OAuth needs
 http). Accounts → **Link with Discord** → approve on Discord → you're back
 in-game verified.
 
-## Step 3 — Hosting (optional, for real players)
+## Step 3 — Hosting (game on GitHub Pages, backend on a free host)
 
-The game is still fully static + local save data; only the *login* needs the
-server. Anywhere you can run Node works (Render, Railway, Fly.io, a VPS with
-`node discord-server.js` behind HTTPS). Remember:
+GitHub Pages can only serve static files — it can't run `discord-server.js`.
+So: **game stays on github.io, the Discord backend runs on a free Node host**
+(Render free tier works fine), and the game talks to it cross-origin.
 
-- Set the three env vars in your host's dashboard.
-- Add your public callback URL (`https://YOUR-DOMAIN/api/discord/callback`)
-  in the Discord app's Redirects, and set `DISCORD_REDIRECT_URI` only if your
-  host terminates TLS oddly.
-- Put it behind HTTPS — browsers treat auth cookies properly only on HTTPS
-  (localhost is the exception).
+1. **Make a separate backend repo.** `discord-server.js` is gitignored in the
+   game repo (it must never be public with secrets next to it), so create a
+   second GitHub repo (e.g. `uu-gacha-backend`), copy **only**
+   `discord-server.js` into it, and push. (No `.env` file — secrets go in the
+   host's env vars, step 3. `friends.json` is created automatically.)
+2. **Deploy on Render** (render.com → New → Web Service → connect that repo):
+   - Build command: *(leave empty / `true`)*
+   - Start command: `node discord-server.js`
+   - Render gives you a URL like `https://uu-gacha-backend.onrender.com`
+     and sets `PORT` automatically (the server reads it).
+3. **Set FOUR env vars in Render → Environment** (see `.env.example`):
+   - `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET` — same app as local dev
+   - `SESSION_SECRET` — any long random string
+   - `ALLOWED_ORIGINS=https://dumb6player0.github.io`
+   - `GAME_URL=https://dumb6player0.github.io/uu-gacha`
+4. **In the Discord app** (OAuth2 → Redirects) add:
+   `https://uu-gacha-backend.onrender.com/api/discord/callback`
+   (keep the `localhost:3000` one too, for local dev).
+5. **Point the game at the backend:** in `config.js` set
+   `DISCORD_BACKEND: 'https://uu-gacha-backend.onrender.com'`
+   (no trailing slash), commit, push the game repo — Pages redeploys and
+   Discord login/friends/invites now work on the github.io site.
+
+Notes:
+
+- The server auto-enables CORS + `Secure; SameSite=None` cookies for the
+  origins in `ALLOWED_ORIGINS`; with no `ALLOWED_ORIGINS` it behaves exactly
+  as before (same-origin local play).
+- Render free services sleep after ~15 min idle; the first Discord probe
+  after waking can take ~30–60s and may briefly show "server not reachable"
+  until the service is awake. Normal for the free tier.
+- `friends.json` lives on the host's (ephemeral) disk: a redeploy may wipe
+  the friends/invite registry. Profiles re-register on next login, but
+  friend edges and unclaimed invite balances would reset. Fine for now;
+  a persistent disk/message queue would be the upgrade later.
+- Local dev is unaffected: with `DISCORD_BACKEND: ''` the game on
+  `localhost:3000` still talks to the same-origin local server.
 
 ## What players experience
 
