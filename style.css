@@ -862,11 +862,14 @@ body.reveal-active #reveal-page { padding-top: 28px; }
 .signed-showcase-card { animation: signedShowcaseIn 0.25s ease; }
 .signed-showcase-cards {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   justify-content: center;
-  gap: 16px;
+  gap: 14px;
+  max-width: 100%;
+  overflow-x: auto;
+  padding-bottom: 4px;
 }
-.signed-showcase-item { width: 96px; flex: none; }
+.signed-showcase-item { width: 84px; flex: none; }
 .signed-showcase-item .collection-card { padding: 6px; }
 .signed-showcase-item .card-name { font-size: 0.72rem; }
 .signed-showcase-item .card-type { font-size: 0.55rem; }
@@ -958,8 +961,9 @@ body.reveal-active #reveal-page { padding-top: 28px; }
 .profile-stat-value { font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .profile-best-title { font-size: 1.05rem; margin-bottom: 10px; }
 .profile-bestpulls { display: flex; align-items: center; justify-content: center; gap: 14px; }
-#profile-best-card { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
-.profile-best-card { cursor: pointer; animation: signedShowcaseIn 0.25s ease; width: 104px; flex: none; padding: 6px; }
+#profile-best-card { display: flex; flex-wrap: nowrap; justify-content: center; gap: 14px; max-width: 100%; overflow-x: auto; padding-bottom: 4px; }
+/* ID-scoped so it beats the later .collection-card { width: 100% } rule */
+#profile-best-card .profile-best-card { cursor: pointer; animation: signedShowcaseIn 0.25s ease; width: 92px; flex: none; padding: 6px; }
 .profile-best-card .card-name { font-size: 0.72rem; }
 .profile-best-card .card-type { font-size: 0.55rem; }
 .collection-progress-text {
