@@ -902,12 +902,15 @@ function signedMenuEntries() {
       || a.card.name.localeCompare(b.card.name));
 }
 
+const SIGNED_PAGE_SIZE = 5; // Signed menu shows 5 cards per page
+
 function renderSignedMenu() {
   const wrap = $('#signed-showcase-card');
   if (!wrap) return;
   const entries = signedMenuEntries();
+  const pages = Math.max(1, Math.ceil(entries.length / SIGNED_PAGE_SIZE));
   const prevBtn = $('#signed-prev'), nextBtn = $('#signed-next'), counter = $('#signed-showcase-counter');
-  const showNav = entries.length > 1;
+  const showNav = pages > 1;
   if (prevBtn) prevBtn.style.display = showNav ? '' : 'none';
   if (nextBtn) nextBtn.style.display = showNav ? '' : 'none';
   if (!entries.length) {
@@ -916,17 +919,19 @@ function renderSignedMenu() {
     signedMenuIndex = 0;
     return;
   }
-  signedMenuIndex = ((signedMenuIndex % entries.length) + entries.length) % entries.length;
-  const { card, stock } = entries[signedMenuIndex];
-  wrap.innerHTML = `
-    <div class="collection-card ${rarityClass(card.rarity)} signed-showcase-card" style="border-color:${RARITIES[card.rarity] ? RARITIES[card.rarity].color : ''}">
-      ${cardArtHtml(card.rarity, card.type, card.img)}
-      ${editionBadgeHtml('Signed')}
-      <div class="card-name">${escapeHtml(card.name)}</div>
-      <div class="card-type">${escapeHtml(card.type)} · ${escapeHtml(card.rarity)}</div>
-    </div>
-    <div class="signed-copies-left">${stock} cop${stock === 1 ? 'y' : 'ies'} left</div>`;
-  if (counter) counter.textContent = entries.length > 1 ? `${signedMenuIndex + 1} / ${entries.length}` : '';
+  signedMenuIndex = ((signedMenuIndex % pages) + pages) % pages;
+  const pageEntries = entries.slice(signedMenuIndex * SIGNED_PAGE_SIZE, (signedMenuIndex + 1) * SIGNED_PAGE_SIZE);
+  wrap.innerHTML = `<div class="signed-showcase-cards">${pageEntries.map(({ card, stock }) => `
+    <div class="signed-showcase-item">
+      <div class="collection-card ${rarityClass(card.rarity)} signed-showcase-card" style="border-color:${RARITIES[card.rarity] ? RARITIES[card.rarity].color : ''}">
+        ${cardArtHtml(card.rarity, card.type, card.img)}
+        ${editionBadgeHtml('Signed')}
+        <div class="card-name">${escapeHtml(card.name)}</div>
+        <div class="card-type">${escapeHtml(card.type)} · ${escapeHtml(card.rarity)}</div>
+      </div>
+      <div class="signed-copies-left">${stock} cop${stock === 1 ? 'y' : 'ies'} left</div>
+    </div>`).join('')}</div>`;
+  if (counter) counter.textContent = pages > 1 ? `${signedMenuIndex + 1} / ${pages}` : '';
 }
 
 async function refreshSignedMenu() {
@@ -941,9 +946,9 @@ async function refreshSignedMenu() {
 }
 
 function stepSignedMenu(delta) {
-  const len = signedMenuEntries().length;
-  if (!len) return;
-  signedMenuIndex = ((signedMenuIndex + delta) % len + len) % len;
+  const pages = Math.max(1, Math.ceil(signedMenuEntries().length / SIGNED_PAGE_SIZE));
+  if (pages <= 1) return;
+  signedMenuIndex = ((signedMenuIndex + delta) % pages + pages) % pages;
   renderSignedMenu();
 }
 
@@ -1523,8 +1528,6 @@ function renderAccountManager() {
   }
   if (linkBtn) linkBtn.style.display = user ? 'none' : '';
   if (unlinkBtn) unlinkBtn.style.display = (user || d) ? '' : 'none';
-  const profileBtn = $('#discord-profile-btn');
-  if (profileBtn) profileBtn.style.display = user ? '' : 'none';
   renderFriends();
   if (user) { loadFriends(); loadInviteBalance(); } // both are no-ops once loaded
   else updateInviteButton();
@@ -1743,7 +1746,7 @@ async function claimInviteReward() {
 }
 
 function showView(name) {
-  const views = { main: '#main-view', accounts: '#accounts-page', admin: '#admin-page', reveal: '#reveal-page', collection: '#collection-page', profile: '#profile-page' };
+  const views = { main: '#main-view', admin: '#admin-page', reveal: '#reveal-page', collection: '#collection-page', profile: '#profile-page' };
   Object.entries(views).forEach(([k, sel]) => {
     const el = $(sel);
     if (el) el.style.display = (k === name) ? '' : 'none';
@@ -1792,12 +1795,15 @@ function bestPulls() {
   ).slice(0, 10);
 }
 
+const BEST_PAGE_SIZE = 3; // Best Pulls shows 3 cards per page
+
 function renderBestPulls() {
   const wrap = $('#profile-best-card');
   if (!wrap) return;
   const entries = bestPulls();
+  const pages = Math.max(1, Math.ceil(entries.length / BEST_PAGE_SIZE));
   const prevBtn = $('#profile-best-prev'), nextBtn = $('#profile-best-next'), counter = $('#profile-best-counter');
-  const showNav = entries.length > 1;
+  const showNav = pages > 1;
   if (prevBtn) prevBtn.style.display = showNav ? '' : 'none';
   if (nextBtn) nextBtn.style.display = showNav ? '' : 'none';
   if (!entries.length) {
@@ -1806,24 +1812,28 @@ function renderBestPulls() {
     profileBestIndex = 0;
     return;
   }
-  profileBestIndex = ((profileBestIndex % entries.length) + entries.length) % entries.length;
-  const { card, count } = entries[profileBestIndex];
-  wrap.innerHTML = `
-    <div class="collection-card ${rarityClass(card.rarity)} profile-best-card" style="border-color:${RARITIES[card.rarity] ? RARITIES[card.rarity].color : ''}" title="View card details">
+  profileBestIndex = ((profileBestIndex % pages) + pages) % pages;
+  const pageEntries = entries.slice(profileBestIndex * BEST_PAGE_SIZE, (profileBestIndex + 1) * BEST_PAGE_SIZE);
+  wrap.innerHTML = pageEntries.map(({ card, count }, i) => `
+    <div class="collection-card ${rarityClass(card.rarity)} profile-best-card" data-i="${i}" style="border-color:${RARITIES[card.rarity] ? RARITIES[card.rarity].color : ''}" title="View card details">
       ${cardArtHtml(card.rarity, card.type, card.img)}
       ${editionBadgeHtml(card.edition)}
       <div class="card-name">${escapeHtml(card.name)}</div>
       <div class="card-type">${escapeHtml(card.type)} · ${escapeHtml(card.rarity)} <span style="opacity:0.7;">×${count}</span></div>
-    </div>`;
-  const cardEl = wrap.querySelector('.profile-best-card');
-  if (cardEl) cardEl.addEventListener('click', () => openCardDetail(card, count));
-  if (counter) counter.textContent = entries.length > 1 ? `${profileBestIndex + 1} / ${entries.length}` : '';
+    </div>`).join('');
+  wrap.querySelectorAll('.profile-best-card').forEach(el => {
+    el.addEventListener('click', () => {
+      const picked = pageEntries[Number(el.dataset.i)];
+      if (picked) openCardDetail(picked.card, picked.count);
+    });
+  });
+  if (counter) counter.textContent = pages > 1 ? `${profileBestIndex + 1} / ${pages}` : '';
 }
 
 function stepBestPulls(delta) {
-  const len = bestPulls().length;
-  if (!len) return;
-  profileBestIndex = ((profileBestIndex + delta) % len + len) % len;
+  const pages = Math.max(1, Math.ceil(bestPulls().length / BEST_PAGE_SIZE));
+  if (pages <= 1) return;
+  profileBestIndex = ((profileBestIndex + delta) % pages + pages) % pages;
   renderBestPulls();
 }
 
@@ -1854,9 +1864,9 @@ function renderProfileSection() {
 async function openProfilePage() {
   showView('profile');
   history.replaceState(null, '', location.pathname + location.search + '#profile');
+  window.scrollTo(0, 0);
   await refreshDiscordOAuth(state); // probe login (and re-render) first
-  renderProfileSection();
-  if (!discordOAuthUser) showView('accounts'); // not signed in -> Discord page instead
+  renderProfileSection(); // hides the profile info when not signed in; Discord/Friends below stays visible
 }
 
 function closeProfilePage() {
@@ -1865,8 +1875,11 @@ function closeProfilePage() {
 }
 
 function openAccountManager() {
+  // Discord/Friends now lives below the profile info on the profile page.
   renderAccountManager();
-  showView('accounts');
+  showView('profile');
+  const panel = document.querySelector('.profile-discord');
+  if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
   refreshDiscordOAuth(state); // pick up a completed Discord sign-in, if any
 }
 
@@ -2743,16 +2756,13 @@ function init() {
     if (discordOAuthUser) openProfilePage();
     else openAccountManager();
   });
-  $('#discord-profile-btn').addEventListener('click', openProfilePage);
   $('#profile-back-btn').addEventListener('click', closeProfilePage);
-  $('#profile-to-discord-btn').addEventListener('click', openAccountManager);
 
   // Profile page: play-time tracking + Best Pulls browsing
   setInterval(accumulatePlayTime, 30000);
   window.addEventListener('beforeunload', accumulatePlayTime);
   $('#profile-best-prev').addEventListener('click', () => stepBestPulls(-1));
   $('#profile-best-next').addEventListener('click', () => stepBestPulls(1));
-  $('#account-back-btn').addEventListener('click', closeAccountManager);
   $('#discord-link-btn').addEventListener('click', async () => {
     if (discordOAuthAvailable === null) await probeDiscordOAuth(); // first click may need the probe
     if (discordOAuthAvailable) startDiscordLogin(); // backend present -> real Discord OAuth

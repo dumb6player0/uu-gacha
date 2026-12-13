@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>UU Gacha</title>
-  <link rel="stylesheet" href="style.css?v=45" />
+  <link rel="stylesheet" href="style.css?v=46" />
 </head>
 <body>
   <div class="game-container">
@@ -170,7 +170,6 @@
                 <span class="profile-stat-value" id="profile-stat-time">0s</span>
               </div>
             </div>
-            <button class="btn btn-outline" id="profile-to-discord-btn">💬 Discord / Friends →</button>
           </div>
           <div class="profile-right">
             <h3 class="profile-best-title">Best Pulls</h3>
@@ -183,6 +182,39 @@
           </div>
         </div>
       </section>
+
+      <!-- Discord + Friends (below the profile info on the same page) -->
+      <div class="account-dialog profile-discord">
+        <div class="account-dialog-header">
+          <h2>💬 Discord</h2>
+        </div>
+        <p class="account-note">Link your Discord account to verify it's really you. Your <img class="gem-icon" src="assets/diamond.png" alt="gems" /> &amp; collection stay saved in this browser — Discord is only used for identity. (Needs the server from DISCORD_SETUP.md running.)</p>
+
+        <div id="discord-profile"></div>
+        <p id="discord-status" class="account-note">Not linked.</p>
+        <div class="account-form-row">
+          <button class="btn btn-primary" id="discord-link-btn">Link with Discord</button>
+          <button class="btn btn-outline" id="discord-unlink-btn">Unlink</button>
+        </div>
+
+        <h3>👥 Friends</h3>
+        <div id="friends-section">
+          <p class="account-note" id="friends-locked">Link your Discord account to use friends.</p>
+          <div id="friends-content" style="display:none;">
+            <p class="account-note">Send this link to a friend — when they open it while linked to Discord, you'll be added to each other's friends list:</p>
+            <div class="account-form-row">
+              <input type="text" id="friend-link-input" readonly />
+              <button class="btn btn-outline" id="friend-copy-btn">Copy link</button>
+            </div>
+            <p class="account-note">🎁 Invite link: when a brand-new player opens it and links Discord, you get <strong>+500 <img class="gem-icon" src="assets/diamond.png" alt="gems" /></strong> (once per invited player). Claim rewards with the gold Invite button in the top bar:</p>
+            <div class="account-form-row">
+              <input type="text" id="invite-link-input" readonly />
+              <button class="btn btn-outline" id="invite-copy-btn">Copy link</button>
+            </div>
+            <div id="friends-list"></div>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -217,42 +249,6 @@
       <div class="confirm-actions">
         <button class="btn btn-outline" id="sell-confirm-cancel-btn">Cancel</button>
         <button class="btn sell-btn" id="sell-confirm-ok-btn">Sell Duplicates</button>
-      </div>
-    </div>
-  </div>
-
-  <div id="accounts-page" class="page-view" style="display:none;">
-    <div class="account-dialog page-dialog">
-      <div class="account-dialog-header">
-        <h2>💬 Discord</h2>
-        <button class="btn btn-outline" id="account-back-btn">← Back to Game</button>
-      </div>
-      <p class="account-note">Link your Discord account to verify it's really you. Your <img class="gem-icon" src="assets/diamond.png" alt="gems" /> &amp; collection stay saved in this browser — Discord is only used for identity. (Needs the server from DISCORD_SETUP.md running.)</p>
-
-      <div id="discord-profile"></div>
-      <p id="discord-status" class="account-note">Not linked.</p>
-      <div class="account-form-row">
-        <button class="btn btn-primary" id="discord-link-btn">Link with Discord</button>
-        <button class="btn btn-outline" id="discord-unlink-btn">Unlink</button>
-        <button class="btn btn-outline" id="discord-profile-btn" style="display:none;">👤 View Profile</button>
-      </div>
-
-      <h3>👥 Friends</h3>
-      <div id="friends-section">
-        <p class="account-note" id="friends-locked">Link your Discord account to use friends.</p>
-        <div id="friends-content" style="display:none;">
-          <p class="account-note">Send this link to a friend — when they open it while linked to Discord, you'll be added to each other's friends list:</p>
-          <div class="account-form-row">
-            <input type="text" id="friend-link-input" readonly />
-            <button class="btn btn-outline" id="friend-copy-btn">Copy link</button>
-          </div>
-          <p class="account-note">🎁 Invite link: when a brand-new player opens it and links Discord, you get <strong>+500 <img class="gem-icon" src="assets/diamond.png" alt="gems" /></strong> (once per invited player). Claim rewards with the gold Invite button in the top bar:</p>
-          <div class="account-form-row">
-            <input type="text" id="invite-link-input" readonly />
-            <button class="btn btn-outline" id="invite-copy-btn">Copy link</button>
-          </div>
-          <div id="friends-list"></div>
-        </div>
       </div>
     </div>
   </div>
@@ -419,6 +415,6 @@
   </div>
 
   <script src="config.js?v=1"></script>
-  <script src="script.js?v=45"></script>
+  <script src="script.js?v=46"></script>
 </body>
 </html>
