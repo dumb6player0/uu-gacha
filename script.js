@@ -2104,7 +2104,7 @@ function adminCardRowHtml(card) {
       <div class="signed-stock-controls" title="Server-side Signed edition stock for this card (0 = no Signed copies can be pulled)">
         <label>Signed stock: <span class="signed-stock-val" data-signed-val="${escapeHtml(card.id || '')}">…</span></label>
         <input type="number" min="0" step="1" class="signed-stock-input" data-signed-input="${escapeHtml(card.id || '')}" placeholder="0" aria-label="New Signed stock for ${escapeHtml(card.name)}" />
-        <button class="btn btn-outline admin-signed-set-btn" data-signed-set="${escapeHtml(card.id || '')}">Set</button>
+        <button type="button" class="btn btn-outline admin-signed-set-btn" data-signed-set="${escapeHtml(card.id || '')}">Set</button>
       </div>
       <button class="btn btn-danger admin-del-btn" data-card-id="${escapeHtml(card.id || '')}">Delete</button>
     </div>`;
@@ -2181,7 +2181,16 @@ function renderAdminList() {
     btn.addEventListener('click', () => deleteCardById(btn.dataset.cardId));
   });
   list.querySelectorAll('[data-signed-set]').forEach(btn => {
-    btn.addEventListener('click', () => adminSetSignedStock(btn.dataset.signedSet));
+    btn.addEventListener('click', () => adminSetSignedStock(btn));
+  });
+  list.querySelectorAll('.signed-stock-input').forEach(inp => {
+    inp.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        const row = inp.closest('.admin-row');
+        const b = row && row.querySelector('[data-signed-set]');
+        if (b) adminSetSignedStock(b);
+      }
+    });
   });
   loadSignedStockValues(pool.map(c => c.id).filter(Boolean));
 }
@@ -2203,40 +2212,55 @@ async function loadSignedStockValues(ids) {
   } catch (e) { /* server unreachable: stock labels stay "…" */ }
 }
 
-function signedStockEl(selector, cardId) {
-  const esc = (window.CSS && CSS.escape) ? CSS.escape(cardId) : cardId;
-  return document.querySelector(`${selector}="${esc}"`);
-}
-
-async function adminSetSignedStock(cardId) {
-  const input = signedStockEl('[data-signed-input]', cardId);
+// Takes the clicked Set button and works within its row — no attribute
+// selector lookups by card ID (IDs contain ':' and spaces). Shows progress
+// on the button and times out so a sleeping free-tier server can't hang it.
+async function adminSetSignedStock(btn) {
+  const cardId = btn.dataset.signedSet;
+  const row = btn.closest('.admin-row');
+  const input = row ? row.querySelector('.signed-stock-input') : null;
+  const span = row ? row.querySelector('.signed-stock-val') : null;
   const count = parseInt(input ? input.value : '', 10);
   if (!Number.isInteger(count) || count < 0) {
     showToast('Enter a whole number of Signed copies (0 or more).', 'warn');
+    if (input) input.focus();
     return;
   }
   const card = cardPool.find(c => c.id === cardId);
+  const originalText = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Setting…';
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 25000);
   try {
     const r = await fetch(`${DISCORD_API_BASE}/api/discord/signed/admin-set`, {
       method: 'POST', credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ cardId, count }),
+      signal: ctrl.signal,
     });
+    clearTimeout(timer);
     const d = await r.json().catch(() => ({}));
     if (!r.ok) {
       if (r.status === 401) showToast('Unlock Admin with a server key (or sign in with Discord) first, then set Signed stock.', 'warn');
-      else if (r.status === 403 && d.error === 'admin_not_configured') showToast('Server has no ADMIN_DISCORD_IDS yet — set it to your Discord ID (see DISCORD_SETUP.md).', 'warn');
-      else if (r.status === 403) showToast('Your Discord account is not the server admin for Signed stock.', 'warn');
-      else showToast('Could not set Signed stock (server error).', 'warn');
+      else if (r.status === 403 && d.error === 'admin_not_configured') showToast('Server has no admin configured — set ADMIN_KEYS (or ADMIN_DISCORD_IDS) on the Render backend. See DISCORD_SETUP.md.', 'warn');
+      else if (r.status === 403) showToast('Not authorized to set Signed stock — unlock Admin with the server admin key first.', 'warn');
+      else if (r.status === 404) showToast('The server does not have the Signed-stock endpoint yet — redeploy the latest discord-server.js on Render (uu-gacha-backend repo).', 'warn');
+      else showToast(`Could not set Signed stock (server error ${r.status}).`, 'warn');
       return;
     }
     signedStockCache[cardId] = d.remaining;
-    const span = signedStockEl('[data-signed-val]', cardId);
     if (span) span.textContent = String(d.remaining);
     renderSignedMenu(); // reflect the new stock in the main-menu showcase too
     showToast(`Signed stock for "${card ? card.name : cardId}" set to ${d.remaining}.`, 'success');
   } catch (e) {
-    showToast('Discord server not reachable — Signed stock is managed server-side.', 'warn');
+    clearTimeout(timer);
+    showToast(ctrl.signal.aborted
+      ? 'The server is waking up (free tier sleeps when idle) — wait a few seconds and click Set again.'
+      : 'Discord server not reachable — Signed stock is managed server-side; check that Render is up.', 'warn');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = originalText;
   }
 }
 
