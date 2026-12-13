@@ -814,6 +814,35 @@ body.reveal-active #reveal-page { padding-top: 28px; }
 /* Collection page wrapper (single flex child of .page-view, like .page-dialog) */
 .collection-dialog { width: min(1100px, 96vw); }
 #collection-back-btn { margin-bottom: 18px; }
+
+/* Recent Pulls (main menu, under the pack menu) */
+.recent-pulls-section {
+  margin-top: 28px;
+  background: var(--panel);
+  border: 1px solid #404040;
+  padding: 18px 20px;
+  box-shadow: var(--shadow);
+}
+.recent-pulls-section h2 { font-size: 1.25rem; margin-bottom: 10px; }
+.recent-pull-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  gap: 12px;
+  align-items: center;
+  padding: 7px 10px;
+  border-bottom: 1px solid #2a2a2a;
+}
+.recent-pull-row:last-child { border-bottom: none; }
+.recent-pull-name {
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.recent-pull-rarity { font-weight: 700; font-size: 0.85rem; white-space: nowrap; }
+.recent-edition { padding: 2px 8px; font-size: 0.72rem; font-weight: 700; white-space: nowrap; border-radius: 0; }
+.recent-edition-standard { background: #262626; color: var(--muted); border: 1px solid #404040; }
+.recent-pull-time { color: var(--muted); font-size: 0.82rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .collection-progress-text {
   color: var(--accent);
   font-weight: 700;

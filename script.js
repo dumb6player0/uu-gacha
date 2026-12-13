@@ -844,6 +844,44 @@ function renderCollection(filter) {
     if (leftBtn) leftBtn.disabled = currentPage <= 0;
     if (rightBtn) rightBtn.disabled = currentPage >= totalPages - 1;
   }
+  renderRecentPulls(); // keep the main-menu Recent Pulls list in sync
+}
+
+/* ---------- Recent pulls (main menu, under the pack menu) ---------- */
+const RECENT_PULLS_LIMIT = 10;
+
+function timeAgoLabel(ts) {
+  if (!ts || isNaN(ts)) return '—';
+  const s = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  if (s < 60) return 'just now';
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m}m ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h ago`;
+  const d = Math.floor(h / 24);
+  if (d < 30) return `${d}d ago`;
+  return new Date(ts).toLocaleDateString();
+}
+
+function renderRecentPulls() {
+  const list = $('#recent-pulls-list');
+  if (!list) return;
+  const recent = [...state.collection]
+    .sort((a, b) => (b.pulledAt || 0) - (a.pulledAt || 0))
+    .slice(0, RECENT_PULLS_LIMIT);
+  if (!recent.length) {
+    list.innerHTML = '<p class="account-note">No pulls yet — open a pack!</p>';
+    return;
+  }
+  list.innerHTML = recent.map(c => `
+    <div class="recent-pull-row">
+      <span class="recent-pull-name">${escapeHtml(c.name)}</span>
+      <span class="recent-pull-rarity ${rarityClass(c.rarity)}">${escapeHtml(c.rarity)}</span>
+      ${c.edition
+        ? `<span class="recent-edition ed-${c.edition.toLowerCase()}">${escapeHtml(c.edition)}</span>`
+        : '<span class="recent-edition recent-edition-standard">Standard</span>'}
+      <span class="recent-pull-time">${timeAgoLabel(c.pulledAt)}</span>
+    </div>`).join('');
 }
 
 /* ---------- Card detail popup ---------- */
@@ -2693,6 +2731,7 @@ function init() {
   });
 
   updateBulkLabel();
+  renderRecentPulls(); // first paint of the main-menu Recent Pulls list
 
   // Returning from the Discord OAuth round-trip lands back on Accounts
   if (/^#(?:friend|invite)=\d{17,20}$/.test(location.hash)) {
