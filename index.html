@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>UU Gacha</title>
-  <link rel="stylesheet" href="style.css?v=42" />
+  <link rel="stylesheet" href="style.css?v=43" />
 </head>
 <body>
   <div class="game-container">
@@ -158,6 +158,37 @@
         <button class="btn btn-outline" id="reopen-btn" style="display:none;">Open Another Pack</button>
       </div>
     </section>
+  </div>
+
+  <!-- Profile menu (opens on top of the Discord page when logged in) -->
+  <div id="profile-menu" class="profile-menu" style="display:none;">
+    <div class="profile-menu-dialog">
+      <button class="pack-nav-btn profile-menu-close" id="profile-menu-close" title="Close">×</button>
+      <div class="profile-menu-header">
+        <div class="profile-avatar-wrap"><span aria-hidden="true">💬</span><img id="profile-menu-avatar" class="profile-menu-avatar" alt="" referrerpolicy="no-referrer" onerror="this.style.display='none'" /></div>
+        <div>
+          <div class="profile-menu-name" id="profile-menu-name">@player</div>
+          <div class="profile-menu-sub">Discord</div>
+        </div>
+      </div>
+      <div class="profile-stats">
+        <div class="profile-stat">
+          <span class="profile-stat-label">Total Packs Opened</span>
+          <span class="profile-stat-value" id="profile-stat-packs">0</span>
+        </div>
+        <div class="profile-stat">
+          <span class="profile-stat-label">Time Played</span>
+          <span class="profile-stat-value" id="profile-stat-time">0s</span>
+        </div>
+      </div>
+      <h3 class="profile-best-title">Best Pulls</h3>
+      <div class="profile-bestpulls">
+        <button class="pack-nav-btn" id="profile-best-prev" title="Previous best pull">‹</button>
+        <div id="profile-best-card"><p class="account-note">No pulls yet — open a pack!</p></div>
+        <button class="pack-nav-btn" id="profile-best-next" title="Next best pull">›</button>
+      </div>
+      <div class="signed-showcase-counter" id="profile-best-counter"></div>
+    </div>
   </div>
 
   <!-- Card detail popup (click a card in the collection) -->
@@ -378,6 +409,6 @@
   </div>
 
   <script src="config.js?v=1"></script>
-  <script src="script.js?v=42"></script>
+  <script src="script.js?v=43"></script>
 </body>
 </html>

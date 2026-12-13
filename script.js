@@ -1337,6 +1337,8 @@ function defaultGameState() {
     currentPackIndex: 0,
     discord: '',
     discordAvatar: '',
+    totalPacksOpened: 0, // profile-menu stat (counts from this update on)
+    playTimeMs: 0,       // profile-menu stat (accumulated session stretches)
   };
 }
 
@@ -1745,7 +1747,108 @@ function showView(name) {
   });
   // Hide the top bar while opening packs (body.reveal-active in CSS)
   document.body.classList.toggle('reveal-active', name === 'reveal');
+  if (name !== 'accounts') closeProfileMenu(); // profile pop-up only lives on the Discord page
   window.scrollTo({ top: 0 });
+}
+
+/* ---------- Profile menu (Discord pod click while logged in) ---------- */
+let profileBestIndex = 0;
+let playSessionStart = Date.now();
+
+function accumulatePlayTime() {
+  const now = Date.now();
+  const elapsed = now - playSessionStart;
+  if (elapsed > 0) {
+    state.playTimeMs = (state.playTimeMs || 0) + elapsed;
+    playSessionStart = now;
+    save();
+  }
+}
+
+function formatPlayTime(ms) {
+  const totalSec = Math.floor((ms || 0) / 1000);
+  const m = Math.floor(totalSec / 60), h = Math.floor(m / 60), d = Math.floor(h / 24);
+  if (d > 0) return `${d}d ${h % 24}h`;
+  if (h > 0) return `${h}h ${m % 60}m`;
+  if (m > 0) return `${m}m`;
+  return `${totalSec}s`;
+}
+
+// Top pulls: rarest rarity first, then best edition, then most recent.
+function bestPulls() {
+  const byKey = new Map();
+  for (const c of state.collection) {
+    const key = c.name + '||' + (c.edition ? c.edition : '');
+    const prev = byKey.get(key);
+    if (!prev) byKey.set(key, { card: c, count: 1 });
+    else { prev.count++; if ((c.pulledAt || 0) > (prev.card.pulledAt || 0)) prev.card = c; }
+  }
+  return [...byKey.values()].sort((a, b) =>
+    ((RARITY_RANK[a.card.rarity] ?? 99) - (RARITY_RANK[b.card.rarity] ?? 99))
+    || ((EDITION_RANK[a.card.edition] ?? 5) - (EDITION_RANK[b.card.edition] ?? 5))
+    || ((b.card.pulledAt || 0) - (a.card.pulledAt || 0))
+  ).slice(0, 10);
+}
+
+function renderBestPulls() {
+  const wrap = $('#profile-best-card');
+  if (!wrap) return;
+  const entries = bestPulls();
+  const prevBtn = $('#profile-best-prev'), nextBtn = $('#profile-best-next'), counter = $('#profile-best-counter');
+  const showNav = entries.length > 1;
+  if (prevBtn) prevBtn.style.display = showNav ? '' : 'none';
+  if (nextBtn) nextBtn.style.display = showNav ? '' : 'none';
+  if (!entries.length) {
+    wrap.innerHTML = '<p class="account-note">No pulls yet — open a pack!</p>';
+    if (counter) counter.textContent = '';
+    profileBestIndex = 0;
+    return;
+  }
+  profileBestIndex = ((profileBestIndex % entries.length) + entries.length) % entries.length;
+  const { card, count } = entries[profileBestIndex];
+  wrap.innerHTML = `
+    <div class="collection-card ${rarityClass(card.rarity)} profile-best-card" style="border-color:${RARITIES[card.rarity] ? RARITIES[card.rarity].color : ''}" title="View card details">
+      ${cardArtHtml(card.rarity, card.type, card.img)}
+      ${editionBadgeHtml(card.edition)}
+      <div class="card-name">${escapeHtml(card.name)}</div>
+      <div class="card-type">${escapeHtml(card.type)} · ${escapeHtml(card.rarity)} <span style="opacity:0.7;">×${count}</span></div>
+    </div>`;
+  const cardEl = wrap.querySelector('.profile-best-card');
+  if (cardEl) cardEl.addEventListener('click', () => openCardDetail(card, count));
+  if (counter) counter.textContent = entries.length > 1 ? `${profileBestIndex + 1} / ${entries.length}` : '';
+}
+
+function stepBestPulls(delta) {
+  const len = bestPulls().length;
+  if (!len) return;
+  profileBestIndex = ((profileBestIndex + delta) % len + len) % len;
+  renderBestPulls();
+}
+
+function openProfileMenu() {
+  const menu = $('#profile-menu');
+  if (!menu || !discordOAuthUser) return;
+  accumulatePlayTime(); // fold the current session stretch into Time Played
+  let avatarUrl = discordOAuthUser.avatar || '';
+  if (avatarUrl && !/^https?:\/\//.test(avatarUrl)) {
+    avatarUrl = `https://cdn.discordapp.com/avatars/${discordOAuthUser.id}/${avatarUrl}.png?size=128`;
+  }
+  const avatarEl = $('#profile-menu-avatar');
+  if (avatarEl) { avatarEl.src = avatarUrl; avatarEl.style.display = avatarUrl ? '' : 'none'; }
+  const nameEl = $('#profile-menu-name');
+  if (nameEl) nameEl.textContent = '@' + discordOAuthUser.username;
+  const packsEl = $('#profile-stat-packs');
+  if (packsEl) packsEl.textContent = String(state.totalPacksOpened || 0);
+  const timeEl = $('#profile-stat-time');
+  if (timeEl) timeEl.textContent = formatPlayTime(state.playTimeMs || 0);
+  profileBestIndex = 0;
+  renderBestPulls();
+  menu.style.display = 'flex';
+}
+
+function closeProfileMenu() {
+  const menu = $('#profile-menu');
+  if (menu) menu.style.display = 'none';
 }
 
 function openAccountManager() {
@@ -2342,6 +2445,7 @@ async function openPacks(packCount, free = false) {
   if (!free) {
     state.gems -= cost;
   }
+  state.totalPacksOpened = (state.totalPacksOpened || 0) + packCount;
   save();
   updatePackDisplay();
 
@@ -2621,7 +2725,19 @@ function init() {
   $('#collection-back-btn').addEventListener('click', closeCollection);
 
   // Discord linking (the only account feature — no local multi-accounts)
-  $('#accounts-btn').addEventListener('click', openAccountManager);
+  $('#accounts-btn').addEventListener('click', () => {
+    openAccountManager();
+    if (discordOAuthUser) openProfileMenu(); // logged in: profile menu on top of the Discord page
+  });
+
+  // Profile menu: play-time tracking + close/browse controls
+  setInterval(accumulatePlayTime, 30000);
+  window.addEventListener('beforeunload', accumulatePlayTime);
+  $('#profile-menu-close').addEventListener('click', closeProfileMenu);
+  $('#profile-menu').addEventListener('click', (e) => { if (e.target.id === 'profile-menu') closeProfileMenu(); });
+  $('#profile-best-prev').addEventListener('click', () => stepBestPulls(-1));
+  $('#profile-best-next').addEventListener('click', () => stepBestPulls(1));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeProfileMenu(); });
   $('#account-back-btn').addEventListener('click', closeAccountManager);
   $('#discord-link-btn').addEventListener('click', async () => {
     if (discordOAuthAvailable === null) await probeDiscordOAuth(); // first click may need the probe
