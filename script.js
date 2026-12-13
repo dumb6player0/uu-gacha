@@ -1490,6 +1490,7 @@ function updateDiscordPod() {
 }
 
 function renderAccountManager() {
+  renderProfileSection();
   updateDiscordPod();
   const status = $('#discord-status');
   const profile = $('#discord-profile');
@@ -1747,11 +1748,10 @@ function showView(name) {
   });
   // Hide the top bar while opening packs (body.reveal-active in CSS)
   document.body.classList.toggle('reveal-active', name === 'reveal');
-  if (name !== 'accounts') closeProfileMenu(); // profile pop-up only lives on the Discord page
   window.scrollTo({ top: 0 });
 }
 
-/* ---------- Profile menu (Discord pod click while logged in) ---------- */
+/* ---------- Profile section (top of the Discord page, when logged in) ---------- */
 let profileBestIndex = 0;
 let playSessionStart = Date.now();
 
@@ -1825,9 +1825,13 @@ function stepBestPulls(delta) {
   renderBestPulls();
 }
 
-function openProfileMenu() {
+// Profile section at the top of the Discord page (visible when logged in).
+// Called from renderAccountManager, which runs on page open and after
+// login/logout refreshes.
+function renderProfileSection() {
   const menu = $('#profile-menu');
-  if (!menu || !discordOAuthUser) return;
+  if (!menu) return;
+  if (!discordOAuthUser) { menu.style.display = 'none'; return; }
   accumulatePlayTime(); // fold the current session stretch into Time Played
   let avatarUrl = discordOAuthUser.avatar || '';
   if (avatarUrl && !/^https?:\/\//.test(avatarUrl)) {
@@ -1843,12 +1847,7 @@ function openProfileMenu() {
   if (timeEl) timeEl.textContent = formatPlayTime(state.playTimeMs || 0);
   profileBestIndex = 0;
   renderBestPulls();
-  menu.style.display = 'flex';
-}
-
-function closeProfileMenu() {
-  const menu = $('#profile-menu');
-  if (menu) menu.style.display = 'none';
+  menu.style.display = '';
 }
 
 function openAccountManager() {
@@ -2725,19 +2724,13 @@ function init() {
   $('#collection-back-btn').addEventListener('click', closeCollection);
 
   // Discord linking (the only account feature — no local multi-accounts)
-  $('#accounts-btn').addEventListener('click', () => {
-    openAccountManager();
-    if (discordOAuthUser) openProfileMenu(); // logged in: profile menu on top of the Discord page
-  });
+  $('#accounts-btn').addEventListener('click', openAccountManager);
 
-  // Profile menu: play-time tracking + close/browse controls
+  // Profile section (top of the Discord page): play-time tracking + Best Pulls browsing
   setInterval(accumulatePlayTime, 30000);
   window.addEventListener('beforeunload', accumulatePlayTime);
-  $('#profile-menu-close').addEventListener('click', closeProfileMenu);
-  $('#profile-menu').addEventListener('click', (e) => { if (e.target.id === 'profile-menu') closeProfileMenu(); });
   $('#profile-best-prev').addEventListener('click', () => stepBestPulls(-1));
   $('#profile-best-next').addEventListener('click', () => stepBestPulls(1));
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeProfileMenu(); });
   $('#account-back-btn').addEventListener('click', closeAccountManager);
   $('#discord-link-btn').addEventListener('click', async () => {
     if (discordOAuthAvailable === null) await probeDiscordOAuth(); // first click may need the probe
