@@ -1449,6 +1449,7 @@ async function refreshDiscordOAuth(state) {
   // Always re-render: the header pod/status must reflect both the signed-in
   // user AND the "server not reachable" case.
   renderAccountManager();
+  renderProfileSection(); // fill the profile page too (its nav happens after refreshDiscordOAuth)
   handlePendingInviteLink(); // stash an invite inviter (if arriving via #invite=) for the callback
   if (available && discordOAuthUser) {
     handlePendingFriendLink(); // complete a friend-link add, if any
@@ -1490,7 +1491,6 @@ function updateDiscordPod() {
 }
 
 function renderAccountManager() {
-  renderProfileSection();
   updateDiscordPod();
   const status = $('#discord-status');
   const profile = $('#discord-profile');
@@ -1523,6 +1523,8 @@ function renderAccountManager() {
   }
   if (linkBtn) linkBtn.style.display = user ? 'none' : '';
   if (unlinkBtn) unlinkBtn.style.display = (user || d) ? '' : 'none';
+  const profileBtn = $('#discord-profile-btn');
+  if (profileBtn) profileBtn.style.display = user ? '' : 'none';
   renderFriends();
   if (user) { loadFriends(); loadInviteBalance(); } // both are no-ops once loaded
   else updateInviteButton();
@@ -1741,7 +1743,7 @@ async function claimInviteReward() {
 }
 
 function showView(name) {
-  const views = { main: '#main-view', accounts: '#accounts-page', admin: '#admin-page', reveal: '#reveal-page', collection: '#collection-page' };
+  const views = { main: '#main-view', accounts: '#accounts-page', admin: '#admin-page', reveal: '#reveal-page', collection: '#collection-page', profile: '#profile-page' };
   Object.entries(views).forEach(([k, sel]) => {
     const el = $(sel);
     if (el) el.style.display = (k === name) ? '' : 'none';
@@ -1825,9 +1827,8 @@ function stepBestPulls(delta) {
   renderBestPulls();
 }
 
-// Profile section at the top of the Discord page (visible when logged in).
-// Called from renderAccountManager, which runs on page open and after
-// login/logout refreshes.
+// Profile page content (visible when logged in with Discord).
+// Called from refreshDiscordOAuth, after the login probe completes.
 function renderProfileSection() {
   const menu = $('#profile-menu');
   if (!menu) return;
@@ -1848,6 +1849,19 @@ function renderProfileSection() {
   profileBestIndex = 0;
   renderBestPulls();
   menu.style.display = '';
+}
+
+async function openProfilePage() {
+  showView('profile');
+  history.replaceState(null, '', location.pathname + location.search + '#profile');
+  await refreshDiscordOAuth(state); // probe login (and re-render) first
+  renderProfileSection();
+  if (!discordOAuthUser) showView('accounts'); // not signed in -> Discord page instead
+}
+
+function closeProfilePage() {
+  showView('main');
+  history.replaceState(null, '', location.pathname + location.search);
 }
 
 function openAccountManager() {
@@ -2723,10 +2737,17 @@ function init() {
   $('#collection-btn').addEventListener('click', openCollection);
   $('#collection-back-btn').addEventListener('click', closeCollection);
 
-  // Discord linking (the only account feature — no local multi-accounts)
-  $('#accounts-btn').addEventListener('click', openAccountManager);
+  // Discord linking (the only account feature — no local multi-accounts).
+  // Logged in -> header pod opens the profile page; logged out -> Discord page.
+  $('#accounts-btn').addEventListener('click', () => {
+    if (discordOAuthUser) openProfilePage();
+    else openAccountManager();
+  });
+  $('#discord-profile-btn').addEventListener('click', openProfilePage);
+  $('#profile-back-btn').addEventListener('click', closeProfilePage);
+  $('#profile-to-discord-btn').addEventListener('click', openAccountManager);
 
-  // Profile section (top of the Discord page): play-time tracking + Best Pulls browsing
+  // Profile page: play-time tracking + Best Pulls browsing
   setInterval(accumulatePlayTime, 30000);
   window.addEventListener('beforeunload', accumulatePlayTime);
   $('#profile-best-prev').addEventListener('click', () => stepBestPulls(-1));
@@ -2918,6 +2939,7 @@ function init() {
     showToast('Discord sign-in failed — check the server window (PowerShell) for the [discord] error line, then try again.', 'warn');
     history.replaceState(null, '', location.pathname + '#accounts');
   }
+  else if (location.hash === '#profile') openProfilePage();
   else if (location.hash === '#collection') openCollection();
   else if (location.hash === '#accounts') openAccountManager();
   else refreshDiscordOAuth(state); // sync a verified Discord username if signed in

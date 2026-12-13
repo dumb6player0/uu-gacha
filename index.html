@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>UU Gacha</title>
-  <link rel="stylesheet" href="style.css?v=44" />
+  <link rel="stylesheet" href="style.css?v=45" />
 </head>
 <body>
   <div class="game-container">
@@ -146,6 +146,46 @@
     </div>
   </div>
 
+  <!-- Profile page (its own landscape page, shown when logged in with Discord) -->
+  <div id="profile-page" class="page-view" style="display:none;">
+    <div class="profile-dialog">
+      <button class="btn btn-outline" id="profile-back-btn">← Back to Game</button>
+      <section id="profile-menu" class="profile-content" style="display:none;">
+        <div class="profile-landscape">
+          <div class="profile-left">
+            <div class="profile-menu-header">
+              <div class="profile-avatar-wrap"><span aria-hidden="true">💬</span><img id="profile-menu-avatar" class="profile-menu-avatar" alt="" referrerpolicy="no-referrer" onerror="this.style.display='none'" /></div>
+              <div>
+                <div class="profile-menu-name" id="profile-menu-name">@player</div>
+                <div class="profile-menu-sub">Discord</div>
+              </div>
+            </div>
+            <div class="profile-stats">
+              <div class="profile-stat">
+                <span class="profile-stat-label">Total Packs Opened</span>
+                <span class="profile-stat-value" id="profile-stat-packs">0</span>
+              </div>
+              <div class="profile-stat">
+                <span class="profile-stat-label">Time Played</span>
+                <span class="profile-stat-value" id="profile-stat-time">0s</span>
+              </div>
+            </div>
+            <button class="btn btn-outline" id="profile-to-discord-btn">💬 Discord / Friends →</button>
+          </div>
+          <div class="profile-right">
+            <h3 class="profile-best-title">Best Pulls</h3>
+            <div class="profile-bestpulls">
+              <button class="pack-nav-btn" id="profile-best-prev" title="Previous best pull">‹</button>
+              <div id="profile-best-card"><p class="account-note">No pulls yet — open a pack!</p></div>
+              <button class="pack-nav-btn" id="profile-best-next" title="Next best pull">›</button>
+            </div>
+            <div class="signed-showcase-counter" id="profile-best-counter"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
   <!-- Pack opening reveal (its own page, like Accounts/Admin) -->
   <div id="reveal-page" class="page-view" style="display:none;">
     <section class="reveal-section" id="reveal-section">
@@ -183,34 +223,6 @@
 
   <div id="accounts-page" class="page-view" style="display:none;">
     <div class="account-dialog page-dialog">
-      <!-- Profile section (top of the Discord page, shown when logged in) -->
-      <section id="profile-menu" class="profile-menu-section" style="display:none;">
-        <div class="profile-menu-header">
-          <div class="profile-avatar-wrap"><span aria-hidden="true">💬</span><img id="profile-menu-avatar" class="profile-menu-avatar" alt="" referrerpolicy="no-referrer" onerror="this.style.display='none'" /></div>
-          <div>
-            <div class="profile-menu-name" id="profile-menu-name">@player</div>
-            <div class="profile-menu-sub">Discord</div>
-          </div>
-        </div>
-        <div class="profile-stats">
-          <div class="profile-stat">
-            <span class="profile-stat-label">Total Packs Opened</span>
-            <span class="profile-stat-value" id="profile-stat-packs">0</span>
-          </div>
-          <div class="profile-stat">
-            <span class="profile-stat-label">Time Played</span>
-            <span class="profile-stat-value" id="profile-stat-time">0s</span>
-          </div>
-        </div>
-        <h3 class="profile-best-title">Best Pulls</h3>
-        <div class="profile-bestpulls">
-          <button class="pack-nav-btn" id="profile-best-prev" title="Previous best pull">‹</button>
-          <div id="profile-best-card"><p class="account-note">No pulls yet — open a pack!</p></div>
-          <button class="pack-nav-btn" id="profile-best-next" title="Next best pull">›</button>
-        </div>
-        <div class="signed-showcase-counter" id="profile-best-counter"></div>
-      </section>
-
       <div class="account-dialog-header">
         <h2>💬 Discord</h2>
         <button class="btn btn-outline" id="account-back-btn">← Back to Game</button>
@@ -222,6 +234,7 @@
       <div class="account-form-row">
         <button class="btn btn-primary" id="discord-link-btn">Link with Discord</button>
         <button class="btn btn-outline" id="discord-unlink-btn">Unlink</button>
+        <button class="btn btn-outline" id="discord-profile-btn" style="display:none;">👤 View Profile</button>
       </div>
 
       <h3>👥 Friends</h3>
@@ -406,6 +419,6 @@
   </div>
 
   <script src="config.js?v=1"></script>
-  <script src="script.js?v=44"></script>
+  <script src="script.js?v=45"></script>
 </body>
 </html>
