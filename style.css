@@ -866,7 +866,10 @@ body.reveal-active #reveal-page { padding-top: 28px; }
   justify-content: center;
   gap: 16px;
 }
-.signed-showcase-item { width: 152px; flex: none; }
+.signed-showcase-item { width: 115px; flex: none; }
+.signed-showcase-item .collection-card { padding: 6px; }
+.signed-showcase-item .card-name { font-size: 0.72rem; }
+.signed-showcase-item .card-type { font-size: 0.55rem; }
 @keyframes signedShowcaseIn {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
@@ -905,9 +908,12 @@ body.reveal-active #reveal-page { padding-top: 28px; }
   align-items: center;
 }
 .profile-right .profile-best-title { align-self: flex-start; }
-/* Discord/Friends panel below the profile info (same page) */
-.profile-discord {
-  width: auto;
+/* Discord/Friends panel below the profile info (same page) — full width,
+   same width as the profile info above it (higher specificity than
+   .account-dialog's own width/height rules further down the file) */
+.profile-dialog .profile-discord {
+  width: 100%;
+  box-sizing: border-box;
   max-height: none;
   overflow-y: visible;
   margin-top: 20px;
@@ -951,7 +957,9 @@ body.reveal-active #reveal-page { padding-top: 28px; }
 .profile-best-title { font-size: 1.05rem; margin-bottom: 10px; }
 .profile-bestpulls { display: flex; align-items: center; justify-content: center; gap: 14px; }
 #profile-best-card { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
-.profile-best-card { cursor: pointer; animation: signedShowcaseIn 0.25s ease; width: 152px; flex: none; }
+.profile-best-card { cursor: pointer; animation: signedShowcaseIn 0.25s ease; width: 125px; flex: none; padding: 6px; }
+.profile-best-card .card-name { font-size: 0.72rem; }
+.profile-best-card .card-type { font-size: 0.55rem; }
 .collection-progress-text {
   color: var(--accent);
   font-weight: 700;
