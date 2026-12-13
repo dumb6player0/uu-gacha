@@ -1795,7 +1795,7 @@ function bestPulls() {
   ).slice(0, 10);
 }
 
-const BEST_PAGE_SIZE = 3; // Best Pulls shows 3 cards per page
+const BEST_PAGE_SIZE = 5; // Best Pulls shows 5 cards per page
 
 function renderBestPulls() {
   const wrap = $('#profile-best-card');
