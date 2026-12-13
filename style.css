@@ -866,7 +866,7 @@ body.reveal-active #reveal-page { padding-top: 28px; }
   justify-content: center;
   gap: 16px;
 }
-.signed-showcase-item { width: 115px; flex: none; }
+.signed-showcase-item { width: 96px; flex: none; }
 .signed-showcase-item .collection-card { padding: 6px; }
 .signed-showcase-item .card-name { font-size: 0.72rem; }
 .signed-showcase-item .card-type { font-size: 0.55rem; }
@@ -898,11 +898,13 @@ body.reveal-active #reveal-page { padding-top: 28px; }
   box-shadow: var(--shadow);
   padding: 22px;
 }
-.profile-landscape { display: flex; gap: 28px; flex-wrap: wrap; }
-.profile-left { flex: 1 1 300px; min-width: 260px; }
+.profile-landscape { display: flex; flex-direction: column; gap: 22px; }
+/* Top row: avatar+name on the left, the two stat boxes beside them */
+.profile-left { display: flex; align-items: center; gap: 28px; flex-wrap: wrap; }
+.profile-left .profile-menu-header { margin-bottom: 0; }
+.profile-left .profile-stats { flex: 1 1 300px; margin-bottom: 0; }
+/* Best Pulls: full-width horizontal row under the stats */
 .profile-right {
-  flex: 1 1 360px;
-  min-width: 280px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -957,7 +959,7 @@ body.reveal-active #reveal-page { padding-top: 28px; }
 .profile-best-title { font-size: 1.05rem; margin-bottom: 10px; }
 .profile-bestpulls { display: flex; align-items: center; justify-content: center; gap: 14px; }
 #profile-best-card { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
-.profile-best-card { cursor: pointer; animation: signedShowcaseIn 0.25s ease; width: 125px; flex: none; padding: 6px; }
+.profile-best-card { cursor: pointer; animation: signedShowcaseIn 0.25s ease; width: 104px; flex: none; padding: 6px; }
 .profile-best-card .card-name { font-size: 0.72rem; }
 .profile-best-card .card-type { font-size: 0.55rem; }
 .collection-progress-text {
