@@ -138,6 +138,8 @@ button { border-radius: 0 !important; }
   color: var(--text);
   font-variant-numeric: tabular-nums;
 }
+/* Collection count number turns black with the button's hover inversion */
+#collection-btn:hover #collection-count { color: #000; }
 .stat.divider {
   width: 1px;
   height: 24px;
