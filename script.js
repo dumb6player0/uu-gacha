@@ -2803,26 +2803,30 @@ function showRevealCompleteButtons() {
     const reopenBtn = $('#reopen-btn');
     reopenBtn.style.display = 'inline-block';
     updateReopenBtnLabel();
-    reopenBtn.onclick = skipCurrentCardsAndReopen;
+    reopenBtn.onclick = keepCurrentCardsAndReopen;
   }
 }
 
-function skipCurrentCardsAndReopen() {
-  // "Open Another Pack" SKIPS the current cards: they are discarded, NOT
-  // added to the collection. If the player cannot afford the next open,
-  // keep the current cards and buttons so they can still collect them.
+function keepCurrentCardsAndReopen() {
+  // "Open Another Pack" KEEPS the current cards: they are added to the
+  // collection first, then the next pack (same pack, same quantity) opens.
   const pack = packs[state.currentPackIndex];
   const count = Math.max(1, lastPackCount || 1);
-  if (pack && state.gems < count * (pack.cost || 0)) {
-    showToast('Not enough {gem}!', 'warn');
-    return;
-  }
+  const canAfford = !!pack && state.gems >= count * (pack.cost || 0);
+  const added = addDrawnToCollection(pendingCards);
   pendingCards = [];
   totalCards = 0;
   revealedCount = 0;
   $('#collect-btn').style.display = 'none';
   $('#reopen-btn').style.display = 'none';
-  openPacks(lastPackCount);
+  if (!canAfford) {
+    // Can't afford another pack: keep the cards, then head back to the menu.
+    showToast(added ? `Added ${added} cards to your collection! Not enough {gem} for another pack.` : 'Not enough {gem} for another pack!', 'warn');
+    closeReveal();
+    return;
+  }
+  if (added) showToast(`Added ${added} cards to your collection!`, 'success');
+  openPacks(count);
 }
 
 function revealCard(el, card) {
@@ -2857,15 +2861,21 @@ function closeReveal() {
   renderHeader();
 }
 
-function collectCards(drawn) {
-  if (!drawn || !drawn.length) return; // nothing to collect (e.g. the cards were skipped)
+function addDrawnToCollection(drawn) {
+  if (!drawn || !drawn.length) return 0;
   // Every drawn card is added; duplicates stack and show as ×count badges
   const ts = Date.now();
   const owned = drawn.map(c => ({ ...c, pulledAt: c.pulledAt || ts }));
   state.collection.push(...owned);
   save();
   renderCollection();
-  showToast(`Added ${drawn.length} cards to your collection!`, 'success');
+  return owned.length;
+}
+
+function collectCards(drawn) {
+  const added = addDrawnToCollection(drawn);
+  if (!added) return; // nothing to collect
+  showToast(`Added ${added} cards to your collection!`, 'success');
   closeReveal(); // return to the main menu; reveal section is hidden
 }
 
