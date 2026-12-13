@@ -2626,6 +2626,13 @@ async function openPacks(packCount, free = false) {
     drawn.sort((a, b) => (RARITY_RANK[a.rarity] ?? 99) - (RARITY_RANK[b.rarity] ?? 99));
   }
 
+  // Hide the previous reveal's buttons right away: while Signed claims below
+  // are in flight, the old page must not be clickable (no double-opens and
+  // no accidentally collecting the previous cards).
+  $('#collect-btn').style.display = 'none';
+  $('#reopen-btn').style.display = 'none';
+  $('#flip-all-btn').style.display = 'none';
+
   // Signed rolls must claim a copy from the server-side stock; when a card's
   // stock is out, that card becomes Golden instead (see claimSignedCopy).
   const signedDraws = drawn.filter(c => c.edition === 'Signed');
@@ -2775,20 +2782,55 @@ let collectionSearch = ''; // My Collection search box text
 let lastPackCount = 1;
 let lastOpenFree = false;
 
+function updateReopenBtnLabel() {
+  const pack = packs[state.currentPackIndex];
+  const btn = $('#reopen-btn');
+  if (!pack || !btn) return;
+  const count = Math.max(1, lastPackCount || 1);
+  const total = count * (pack.cost || 0);
+  btn.innerHTML = count > 1
+    ? `Open Another ${count} Packs · ${total} ${GEM_ICON}`
+    : `Open Another Pack · ${total} ${GEM_ICON}`;
+}
+
+function showRevealCompleteButtons() {
+  const drawnSnapshot = pendingCards;
+  $('#flip-all-btn').style.display = 'none';
+  const collectBtn = $('#collect-btn');
+  collectBtn.style.display = 'inline-block';
+  collectBtn.onclick = () => collectCards(drawnSnapshot);
+  if (!lastOpenFree) {
+    const reopenBtn = $('#reopen-btn');
+    reopenBtn.style.display = 'inline-block';
+    updateReopenBtnLabel();
+    reopenBtn.onclick = skipCurrentCardsAndReopen;
+  }
+}
+
+function skipCurrentCardsAndReopen() {
+  // "Open Another Pack" SKIPS the current cards: they are discarded, NOT
+  // added to the collection. If the player cannot afford the next open,
+  // keep the current cards and buttons so they can still collect them.
+  const pack = packs[state.currentPackIndex];
+  const count = Math.max(1, lastPackCount || 1);
+  if (pack && state.gems < count * (pack.cost || 0)) {
+    showToast('Not enough {gem}!', 'warn');
+    return;
+  }
+  pendingCards = [];
+  totalCards = 0;
+  revealedCount = 0;
+  $('#collect-btn').style.display = 'none';
+  $('#reopen-btn').style.display = 'none';
+  openPacks(lastPackCount);
+}
+
 function revealCard(el, card) {
   if (el.classList.contains('flipped')) return;
   el.classList.add('flipped');
   revealedCount++;
   $('#reveal-title').textContent = `Click each card to reveal (${revealedCount}/${totalCards})`;
-  if (revealedCount >= totalCards) {
-    $('#flip-all-btn').style.display = 'none';
-    $('#collect-btn').style.display = 'inline-block';
-    if (!lastOpenFree) {
-      $('#reopen-btn').style.display = 'inline-block';
-      $('#reopen-btn').onclick = () => openPacks(lastPackCount);
-    }
-    $('#collect-btn').onclick = () => collectCards(pendingCards);
-  }
+  if (revealedCount >= totalCards) showRevealCompleteButtons();
 }
 
 function flipAllCards() {
@@ -2800,13 +2842,7 @@ function flipAllCards() {
   });
   revealedCount = totalCards;
   $('#reveal-title').textContent = `Click each card to reveal (${revealedCount}/${totalCards})`;
-  $('#flip-all-btn').style.display = 'none';
-  $('#collect-btn').style.display = 'inline-block';
-  if (!lastOpenFree) {
-    $('#reopen-btn').style.display = 'inline-block';
-    $('#reopen-btn').onclick = () => openPacks(lastPackCount);
-  }
-  $('#collect-btn').onclick = () => collectCards(pendingCards);
+  showRevealCompleteButtons();
 }
 
 function packDisabled() {
@@ -2822,6 +2858,7 @@ function closeReveal() {
 }
 
 function collectCards(drawn) {
+  if (!drawn || !drawn.length) return; // nothing to collect (e.g. the cards were skipped)
   // Every drawn card is added; duplicates stack and show as ×count badges
   const ts = Date.now();
   const owned = drawn.map(c => ({ ...c, pulledAt: c.pulledAt || ts }));
