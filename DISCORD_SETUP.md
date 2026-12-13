@@ -139,6 +139,30 @@ recorded at first login, so clearing browser data / new browsers don't
 reset it; already-known users and self-invites never pay. The invitee
 gets a "You joined via @X's invite!" toast (no reward for them).
 
+## Signed-edition limited stock
+
+Signed cards are **server-limited**: the backend keeps a per-card stock of
+Signed copies in `signed_stock.json` (next to `discord-server.js`). Every
+card defaults to **0** — no Signed copies exist until the admin sets some.
+
+- When a player rolls a Signed card, the game asks the server to claim one
+  copy (`POST /api/discord/signed/claim`, Discord sign-in required). Claim
+  succeeds → the card really is Signed and the stock drops by 1. Stock at 0
+  → the card becomes **Golden** instead (with a toast), keeping the roll's
+  value as the next-best edition.
+- Not Discord-linked players can't claim, so their Signed rolls also become
+  Golden while the backend is reachable. If the backend is unreachable
+  (asleep/offline, timeout), the Signed is kept as-is (offline fallback) —
+  stock is enforced whenever the server answers.
+- Setting stock: in-game Admin page → each card row has a "Signed stock"
+  control. The server only accepts changes from a signed-in Discord user
+  whose ID is listed in the **`ADMIN_DISCORD_IDS`** env var (comma-separated;
+  find your ID in your `/#friend=<id>` link). Unset = nobody can change
+  stock. Locally, add it to `.env`; on Render, add it as an env var.
+- Like `friends.json`, `signed_stock.json` sits on the host's disk — a
+  Render redeploy may reset it to empty (all zero). Re-set the numbers in
+  the Admin page after redeploying if you notice Signed cards vanished.
+
 ## Notes / limitations
 
 - This verifies *which Discord account* is linked to the local profile in

@@ -1,6 +1,7 @@
 # Secrets — NEVER commit these (see DISCORD_SETUP.md)
 .env
 friends.json
+signed_stock.json
 
 # Local pack-art backups
 *.bak

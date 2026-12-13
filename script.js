@@ -198,6 +198,30 @@ function rollEdition() {
   return null; // no edition (remaining %)
 }
 
+/* Signed editions are server-limited: the backend keeps a per-card stock of
+   Signed copies (0 by default). A Signed roll only sticks if the server
+   claims (decrements) one copy; out of stock -> the card becomes Golden.
+   Resolves true = keep Signed, false = downgrade to Golden.
+   Fallbacks: backend unreachable/asleep (network error, timeout, 5xx) keeps
+   Signed (offline play isn't punished); backend reachable but the player is
+   not Discord-linked (401) downgrades — link Discord to roll Signed cards. */
+async function claimSignedCopy(cardId) {
+  try {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 4000);
+    const r = await fetch(`${DISCORD_API_BASE}/api/discord/signed/claim`, {
+      method: 'POST', credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cardId }), signal: ctl.signal,
+    });
+    clearTimeout(timer);
+    if (r.status === 401) return false; // not Discord-linked
+    if (!r.ok) return true; // server trouble -> keep Signed
+    const d = await r.json();
+    return !!d.ok; // ok:false = out of stock
+  } catch (e) { return true; } // unreachable -> keep Signed
+}
+
 // Sell values: base gems by rarity, plus an edition bonus (% extra on top)
 const SELL_VALUES = { Common: 2, Uncommon: 4, Rare: 10, Epic: 50, Legendary: 150, Mythic: 500 };
 const SELL_EDITION_BONUS = { Foil: 5, Holo: 10, FullArt: 25, Golden: 100, Signed: 300 }; // % bonus
@@ -1738,6 +1762,11 @@ function adminCardRowHtml(card) {
         <div class="admin-row-name">${escapeHtml(card.name)}</div>
         <div class="admin-row-meta">${card.type} · ${card.rarity}${card.img ? ' · 🖼 image' : ''}</div>
       </div>
+      <div class="signed-stock-controls" title="Server-side Signed edition stock for this card (0 = no Signed copies can be pulled)">
+        <label>Signed stock: <span class="signed-stock-val" data-signed-val="${escapeHtml(card.id || '')}">…</span></label>
+        <input type="number" min="0" step="1" class="signed-stock-input" data-signed-input="${escapeHtml(card.id || '')}" placeholder="0" aria-label="New Signed stock for ${escapeHtml(card.name)}" />
+        <button class="btn btn-outline admin-signed-set-btn" data-signed-set="${escapeHtml(card.id || '')}">Set</button>
+      </div>
       <button class="btn btn-danger admin-del-btn" data-card-id="${escapeHtml(card.id || '')}">Delete</button>
     </div>`;
 }
@@ -1812,6 +1841,63 @@ function renderAdminList() {
   list.querySelectorAll('.admin-del-btn').forEach(btn => {
     btn.addEventListener('click', () => deleteCardById(btn.dataset.cardId));
   });
+  list.querySelectorAll('[data-signed-set]').forEach(btn => {
+    btn.addEventListener('click', () => adminSetSignedStock(btn.dataset.signedSet));
+  });
+  loadSignedStockValues(pool.map(c => c.id).filter(Boolean));
+}
+
+/* ---------- Admin: server-side Signed stock per card ---------- */
+let signedStockCache = {};
+
+async function loadSignedStockValues(ids) {
+  if (!ids.length) return;
+  try {
+    const r = await fetch(`${DISCORD_API_BASE}/api/discord/signed/stock?ids=${encodeURIComponent(ids.join(','))}`, { credentials: 'include' });
+    if (!r.ok) return;
+    const d = await r.json();
+    signedStockCache = { ...(d.stock || {}) };
+    document.querySelectorAll('[data-signed-val]').forEach(el => {
+      const v = signedStockCache[el.dataset.signedVal];
+      if (v !== undefined) el.textContent = String(v);
+    });
+  } catch (e) { /* server unreachable: stock labels stay "…" */ }
+}
+
+function signedStockEl(selector, cardId) {
+  const esc = (window.CSS && CSS.escape) ? CSS.escape(cardId) : cardId;
+  return document.querySelector(`${selector}="${esc}"`);
+}
+
+async function adminSetSignedStock(cardId) {
+  const input = signedStockEl('[data-signed-input]', cardId);
+  const count = parseInt(input ? input.value : '', 10);
+  if (!Number.isInteger(count) || count < 0) {
+    showToast('Enter a whole number of Signed copies (0 or more).', 'warn');
+    return;
+  }
+  const card = cardPool.find(c => c.id === cardId);
+  try {
+    const r = await fetch(`${DISCORD_API_BASE}/api/discord/signed/admin-set`, {
+      method: 'POST', credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cardId, count }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      if (r.status === 401) showToast('Sign in with Discord first (💬 Discord page), then set Signed stock.', 'warn');
+      else if (r.status === 403 && d.error === 'admin_not_configured') showToast('Server has no ADMIN_DISCORD_IDS yet — set it to your Discord ID (see DISCORD_SETUP.md).', 'warn');
+      else if (r.status === 403) showToast('Your Discord account is not the server admin for Signed stock.', 'warn');
+      else showToast('Could not set Signed stock (server error).', 'warn');
+      return;
+    }
+    signedStockCache[cardId] = d.remaining;
+    const span = signedStockEl('[data-signed-val]', cardId);
+    if (span) span.textContent = String(d.remaining);
+    showToast(`Signed stock for "${card ? card.name : cardId}" set to ${d.remaining}.`, 'success');
+  } catch (e) {
+    showToast('Discord server not reachable — Signed stock is managed server-side.', 'warn');
+  }
 }
 
 function deleteCardById(id) {
@@ -2135,7 +2221,7 @@ function drawCardsForPack(pack) {
   return drawn;
 }
 
-function openPacks(packCount, free = false) {
+async function openPacks(packCount, free = false) {
   lastPackCount = packCount;
   const pack = packs[state.currentPackIndex];
   // The Daily Pack is free (once per day), regardless of the passed flag
@@ -2165,14 +2251,6 @@ function openPacks(packCount, free = false) {
   save();
   updatePackDisplay();
 
-  // Go to the pack-opening page (its own view, like Accounts/Admin)
-  showView('reveal');
-  finishPackIntro(); // cancel any intro still running from the previous open
-  $('#card-grid').innerHTML = '';
-  $('#collect-btn').style.display = 'none';
-  $('#reopen-btn').style.display = 'none';
-  $('#flip-all-btn').style.display = 'none';
-
   // Draw cards: one pack set per requested pack
   const drawn = [];
   for (let p = 0; p < packCount; p++) {
@@ -2182,6 +2260,28 @@ function openPacks(packCount, free = false) {
     // Bulk/multi-pack opens: show all cards sorted rarest first
     drawn.sort((a, b) => (RARITY_RANK[a.rarity] ?? 99) - (RARITY_RANK[b.rarity] ?? 99));
   }
+
+  // Signed rolls must claim a copy from the server-side stock; when a card's
+  // stock is out, that card becomes Golden instead (see claimSignedCopy).
+  const signedDraws = drawn.filter(c => c.edition === 'Signed');
+  if (signedDraws.length) {
+    const results = await Promise.all(signedDraws.map(c => claimSignedCopy(c.id)));
+    let downgraded = 0;
+    signedDraws.forEach((c, i) => { if (!results[i]) { c.edition = 'Golden'; downgraded++; } });
+    if (downgraded) {
+      showToast(downgraded === 1
+        ? 'Signed stock ran out — that card became Golden instead!'
+        : `Signed stock ran out — ${downgraded} cards became Golden instead!`, 'warn');
+    }
+  }
+
+  // Go to the pack-opening page (its own view, like Accounts/Admin)
+  showView('reveal');
+  finishPackIntro(); // cancel any intro still running from the previous open
+  $('#card-grid').innerHTML = '';
+  $('#collect-btn').style.display = 'none';
+  $('#reopen-btn').style.display = 'none';
+  $('#flip-all-btn').style.display = 'none';
 
   // Render all cards face-down (hidden for now — the pack intro flies them
   // out into their slots); player clicks each to reveal

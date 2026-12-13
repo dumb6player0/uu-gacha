@@ -1063,10 +1063,30 @@ body.reveal-active #reveal-page { padding-top: 28px; }
 }
 
 /* Admin dashboard */
+/* Signed stock controls in each admin card row */
+.signed-stock-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 0.85rem;
+}
+.signed-stock-val { font-weight: 700; color: #7dd3fc; font-variant-numeric: tabular-nums; }
+.signed-stock-input {
+  width: 72px;
+  padding: 6px 8px;
+  background: #262626;
+  color: #f5f5f5;
+  border: 1px solid #404040;
+  border-radius: 0;
+  font-family: inherit;
+}
+
 .admin-row {
   display: flex;
   align-items: center;
   gap: 12px;
+  flex-wrap: wrap;
   background: var(--panel-2);
   border: 1px solid #404040;
   border-radius: 10px;
