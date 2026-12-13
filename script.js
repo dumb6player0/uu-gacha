@@ -1311,7 +1311,7 @@ function renderCardFront(card) {
 }
 
 function renderCardBack() {
-  return `<div class="card-face back">❓</div>`;
+  return `<div class="card-face back">?</div>`;
 }
 
 function makeFlipCard(card) {
@@ -1490,7 +1490,7 @@ async function unlinkDiscord() {
 }
 
 /* Header button becomes a Discord "pod" (avatar + @username) once linked;
-   before that it reads "💬 Discord" and opens the Discord page. */
+   before that it reads "Discord" and opens the Discord page. */
 function updateDiscordPod() {
   const btn = $('#accounts-btn');
   if (!btn) return;
@@ -1501,11 +1501,11 @@ function updateDiscordPod() {
     btn.classList.remove('btn-outline');
     btn.innerHTML = avatar
       ? `<img class="discord-pod-avatar" src="${escapeHtml(avatar)}" alt="" onerror="this.remove()" /><span class="discord-pod-name">@${escapeHtml(name)}</span>`
-      : `<span class="discord-pod-avatar discord-pod-avatar--fallback">💬</span><span class="discord-pod-name">@${escapeHtml(name)}</span>`;
+      : `<span class="discord-pod-avatar discord-pod-avatar--fallback">?</span><span class="discord-pod-name">@${escapeHtml(name)}</span>`;
   } else {
     btn.classList.remove('discord-pod');
     btn.classList.add('btn-outline');
-    btn.textContent = '💬 Discord';
+    btn.textContent = 'Discord';
   }
 }
 
@@ -1520,9 +1520,9 @@ function renderAccountManager() {
   const avatar = user ? (user.avatar || '') : ((state && state.discordAvatar) || '');
   if (profile) {
     if (user) {
-      profile.innerHTML = `<div class="discord-profile-pod"><img class="discord-profile-avatar" src="${escapeHtml(avatar)}" alt="" onerror="this.remove()" /><div><div class="discord-profile-name">@${escapeHtml(user.username)}</div><div class="discord-profile-sub">Linked &amp; verified ✓</div></div></div>`;
+      profile.innerHTML = `<div class="discord-profile-pod"><img class="discord-profile-avatar" src="${escapeHtml(avatar)}" alt="" onerror="this.remove()" /><div><div class="discord-profile-name">@${escapeHtml(user.username)}</div><div class="discord-profile-sub">Linked &amp; verified</div></div></div>`;
     } else if (d) {
-      profile.innerHTML = `<div class="discord-profile-pod"><span class="discord-profile-avatar discord-profile-avatar--fallback">💬</span><div><div class="discord-profile-name">@${escapeHtml(d)}</div><div class="discord-profile-sub">Linked (not verified — sign in to verify)</div></div></div>`;
+      profile.innerHTML = `<div class="discord-profile-pod"><span class="discord-profile-avatar discord-profile-avatar--fallback">?</span><div><div class="discord-profile-name">@${escapeHtml(d)}</div><div class="discord-profile-sub">Linked (not verified — sign in to verify)</div></div></div>`;
     } else {
       profile.innerHTML = '';
     }
@@ -1596,7 +1596,7 @@ function renderFriends() {
     row.className = 'friend-row';
     const avatarHtml = f.avatar
       ? `<img class="friend-row-avatar" src="${escapeHtml(f.avatar)}" alt="" onerror="this.remove()" />`
-      : `<span class="friend-row-avatar friend-row-avatar--fallback">💬</span>`;
+      : `<span class="friend-row-avatar friend-row-avatar--fallback">?</span>`;
     row.innerHTML = `${avatarHtml}<span class="friend-row-name">@${escapeHtml(f.username)}</span>`;
     const btn = document.createElement('button');
     btn.className = 'btn btn-danger friend-remove-btn';
@@ -1620,7 +1620,7 @@ async function addFriendById(friendId, announce) {
     await loadFriends(true);
     if (announce && data.friend && friendsToastShownFor !== data.friend.id) {
       friendsToastShownFor = data.friend.id;
-      showToast(data.already ? `You and @${data.friend.username} are already friends! 👥` : `Added @${data.friend.username} as a friend! 👥`, 'success');
+      showToast(data.already ? `You and @${data.friend.username} are already friends!` : `Added @${data.friend.username} as a friend!`, 'success');
     }
     return data;
   } catch (e) { return { error: 'network' }; }
@@ -1714,7 +1714,7 @@ async function checkInviteJoinedToast() {
     const r = await fetch(`${DISCORD_API_BASE}/api/discord/user/${m[1]}`, { credentials: 'include' });
     if (r.ok) name = (await r.json()).user.username;
   } catch (e) { /* fall through to generic message */ }
-  showToast(name ? `Welcome! You joined via @${name}'s invite link 🎁` : 'Welcome! You joined via an invite link 🎁', 'success');
+  showToast(name ? `Welcome! You joined via @${name}'s invite link` : 'Welcome! You joined via an invite link', 'success');
 }
 
 async function loadInviteBalance(force) {
@@ -1733,7 +1733,7 @@ function updateInviteButton() {
   if (!btn) return;
   if (discordOAuthUser && inviteBalance > 0) {
     btn.style.display = '';
-    btn.innerHTML = `🎁 Invite +${inviteBalance} <img class="gem-icon" src="assets/diamond.png" alt="Gems" />`;
+    btn.innerHTML = `Invite +${inviteBalance} <img class="gem-icon" src="assets/diamond.png" alt="Gems" />`;
   } else {
     btn.style.display = 'none';
   }
@@ -1753,7 +1753,7 @@ async function claimInviteReward() {
     state.gems += amount;
     save();
     updateRegenTimer();
-    showToast(`Invite reward claimed: +${amount} {gem}! 🎁`, 'success');
+    showToast(`Invite reward claimed: +${amount} {gem}!`, 'success');
   } else {
     showToast('No invite gems waiting right now.', 'info');
   }
@@ -1934,19 +1934,19 @@ async function renderLeaderboard() {
     return;
   }
   if (!entries.length) {
-    list.innerHTML = '<p class="account-note">No players ranked yet — link Discord and open this page to claim the first spot! 🏆</p>';
+    list.innerHTML = '<p class="account-note">No players ranked yet — link Discord and open this page to claim the first spot!</p>';
     return;
   }
   const myId = discordOAuthUser ? discordOAuthUser.id : '';
   list.innerHTML = entries.map((e, i) => {
     const rank = i + 1;
-    const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : `#${rank}`;
+    const medal = `#${rank}`;
     const rawAvatar = e.avatar || '';
     const avatarUrl = rawAvatar && !/^https?:\/\//.test(rawAvatar)
       ? `https://cdn.discordapp.com/avatars/${e.id}/${rawAvatar}.png?size=128` : rawAvatar;
     const avatarHtml = avatarUrl
       ? `<img class="leaderboard-avatar" src="${escapeHtml(avatarUrl)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()" />`
-      : '<span class="leaderboard-avatar leaderboard-avatar-fallback">💬</span>';
+      : '<span class="leaderboard-avatar leaderboard-avatar-fallback">?</span>';
     const bestHtml = e.best ? `
       <div class="collection-card ${rarityClass(e.best.rarity)} leaderboard-best-card" style="border-color:${RARITIES[e.best.rarity] ? RARITIES[e.best.rarity].color : ''}">
         ${cardArtHtml(e.best.rarity, e.best.type, e.best.img)}
@@ -1957,14 +1957,14 @@ async function renderLeaderboard() {
       : '<div class="leaderboard-best-none">No pulls yet</div>';
     return `
     <div class="leaderboard-row${e.id === myId ? ' leaderboard-me' : ''}">
-      <div class="leaderboard-rank">${medal}</div>
+      <div class="leaderboard-rank${rank <= 3 ? ' leaderboard-rank-' + rank : ''}">${medal}</div>
       ${avatarHtml}
       <div class="leaderboard-main">
         <div class="leaderboard-name">@${escapeHtml(e.username)}${e.id === myId ? ' <span class="leaderboard-you">(you)</span>' : ''}</div>
         <div class="leaderboard-stats">
-          <span>🏆 Account Value <strong>${Number(e.value || 0).toLocaleString()}</strong></span>
-          <span>🎴 <strong>${Number(e.rolls || 0).toLocaleString()}</strong> rolls</span>
-          <span>⏱️ <strong>${formatPlayTime(e.timeMs || 0)}</strong></span>
+          <span>Account Value <strong>${Number(e.value || 0).toLocaleString()}</strong></span>
+          <span><strong>${Number(e.rolls || 0).toLocaleString()}</strong> rolls</span>
+          <span>Time played <strong>${formatPlayTime(e.timeMs || 0)}</strong></span>
         </div>
       </div>
       <div class="leaderboard-best">${bestHtml}</div>
@@ -2096,7 +2096,7 @@ function adminCardRowHtml(card) {
       ${thumb}
       <div class="admin-row-info">
         <div class="admin-row-name">${escapeHtml(card.name)}</div>
-        <div class="admin-row-meta">${card.type} · ${card.rarity}${card.img ? ' · 🖼 image' : ''}</div>
+        <div class="admin-row-meta">${card.type} · ${card.rarity}${card.img ? ' · image' : ''}</div>
       </div>
       <div class="signed-stock-controls" title="Server-side Signed edition stock for this card (0 = no Signed copies can be pulled)">
         <label>Signed stock: <span class="signed-stock-val" data-signed-val="${escapeHtml(card.id || '')}">…</span></label>
@@ -2279,7 +2279,7 @@ function renderAdminPackCardPicker(selectedIds) {
 function adminPackRowHtml(pack) {
   const poolLabel = pack.pool ? `${pack.pool.length} cards` : 'all cards';
   const dailyTag = pack.isDaily ? ' · Daily' : '';
-  const cost = pack.isDaily ? 'FREE' : `${pack.cost} 💎`;
+  const cost = pack.isDaily ? 'FREE' : `${pack.cost} gems`;
   return `
     <div class="admin-row" data-pack-id="${escapeHtml(pack.id)}">
       <div class="admin-row-info">
@@ -2891,18 +2891,18 @@ function init() {
     if (!input || !input.value) return;
     try { await navigator.clipboard.writeText(input.value); }
     catch (e) { input.focus(); input.select(); document.execCommand('copy'); }
-    showToast('Invite link copied! 🎁', 'success');
+    showToast('Invite link copied!', 'success');
   });
   $('#friend-copy-btn').addEventListener('click', async () => {
     const input = $('#friend-link-input');
     if (!input || !input.value) return;
     try {
       await navigator.clipboard.writeText(input.value);
-      showToast('Friend link copied! 👥', 'success');
+      showToast('Friend link copied!', 'success');
     } catch (e) {
       input.focus(); input.select();
       document.execCommand('copy');
-      showToast('Friend link copied! 👥', 'success');
+      showToast('Friend link copied!', 'success');
     }
   });
 

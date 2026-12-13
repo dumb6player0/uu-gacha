@@ -913,6 +913,9 @@ body.reveal-active #reveal-page { padding-top: 28px; }
 }
 .leaderboard-me { border-color: #5865F2; }
 .leaderboard-rank { font-weight: 800; font-size: 1.15rem; min-width: 52px; text-align: center; font-variant-numeric: tabular-nums; }
+.leaderboard-rank-1 { color: #f59e0b; }
+.leaderboard-rank-2 { color: #d4d4d4; }
+.leaderboard-rank-3 { color: #cd7f32; }
 .leaderboard-avatar { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; flex: none; background: #5865F2; }
 .leaderboard-avatar-fallback { display: flex; align-items: center; justify-content: center; font-size: 1.3rem; }
 .leaderboard-main { flex: 1; min-width: 0; }

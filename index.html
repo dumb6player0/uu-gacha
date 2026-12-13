@@ -4,14 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>UU Gacha</title>
-  <link rel="stylesheet" href="style.css?v=52" />
+  <link rel="stylesheet" href="style.css?v=53" />
 </head>
 <body>
   <div class="game-container">
     <header class="header">
       <h1 class="game-title"><button id="logo-btn" class="logo-btn" type="button" title="Main menu" aria-label="Go to main menu"><img class="site-logo" src="assets/logo.png" alt="UU Gacha" /></button></h1>
       <button class="btn btn-outline header-btn" id="collection-btn" type="button" title="View collection">Collection <span class="stat-value" id="collection-count">0 / 30</span></button>
-      <button class="btn btn-outline header-btn" id="leaderboard-btn" type="button" title="View leaderboard">🏆 Leaderboard</button>
+      <button class="btn btn-outline header-btn" id="leaderboard-btn" type="button" title="View leaderboard">Leaderboard</button>
       <div class="player-stats">
         <div class="stat">
           <span class="stat-label"><img class="gem-icon" src="assets/diamond.png" alt="Gems" /></span>
@@ -21,11 +21,11 @@
         </div>
       </div>
       <div class="header-middle">
-        <button class="btn btn-outline header-btn" id="accounts-btn">💬 Discord</button>
-        <button class="btn btn-outline header-btn" id="admin-btn">🔒 Admin</button>
+        <button class="btn btn-outline header-btn" id="accounts-btn">Discord</button>
+        <button class="btn btn-outline header-btn" id="admin-btn">Admin</button>
       </div>
       <div class="header-actions">
-        <button class="btn btn-outline header-btn invite-btn" id="invite-claim-btn" style="display:none;">🎁 Invite +500 <img class="gem-icon" src="assets/diamond.png" alt="Gems" /></button>
+        <button class="btn btn-outline header-btn invite-btn" id="invite-claim-btn" style="display:none;">Invite +500 <img class="gem-icon" src="assets/diamond.png" alt="Gems" /></button>
         <button class="btn btn-outline header-btn" id="daily-gems-btn">Daily <img class="gem-icon" src="assets/diamond.png" alt="Gems" /> +1000</button>
       </div>
     </header>
@@ -122,7 +122,7 @@
           <button class="filter-btn" data-edition-filter="Signed">Signed</button>
         </div>
         <div class="collection-search-row">
-          <span class="collection-search-icon" aria-hidden="true">🔍</span>
+          <span class="collection-search-icon" aria-hidden="true"></span>
           <input type="text" id="collection-search" class="collection-search-input" placeholder="Search cards by name, type, rarity, edition, flavor…" aria-label="Search collection" />
           <button class="btn btn-outline" id="collection-search-clear" style="display:none;">Clear</button>
         </div>
@@ -152,7 +152,7 @@
     <div class="leaderboard-dialog">
       <button class="btn btn-outline" id="leaderboard-back-btn">← Back to Game</button>
       <section class="leaderboard-content">
-        <h2>🏆 Leaderboard</h2>
+        <h2>Leaderboard</h2>
         <p class="account-note">Ranked by Account Value. Link Discord and open this page to claim your spot — your Account Value, total rolls, time played and best pull are sent to the board.</p>
         <div id="leaderboard-list"><p class="account-note">Loading…</p></div>
       </section>
@@ -167,7 +167,7 @@
         <div class="profile-landscape">
           <div class="profile-left">
             <div class="profile-menu-header">
-              <div class="profile-avatar-wrap"><span aria-hidden="true">💬</span><img id="profile-menu-avatar" class="profile-menu-avatar" alt="" referrerpolicy="no-referrer" onerror="this.style.display='none'" /></div>
+              <div class="profile-avatar-wrap"><span aria-hidden="true">?</span><img id="profile-menu-avatar" class="profile-menu-avatar" alt="" referrerpolicy="no-referrer" onerror="this.style.display='none'" /></div>
               <div>
                 <div class="profile-menu-name" id="profile-menu-name">@player</div>
                 <div class="profile-menu-sub">Discord</div>
@@ -203,7 +203,7 @@
       <!-- Discord + Friends (below the profile info on the same page) -->
       <div class="account-dialog profile-discord">
         <div class="account-dialog-header">
-          <h2>💬 Discord</h2>
+          <h2>Discord</h2>
         </div>
         <p class="account-note">Link your Discord account to verify it's really you. Your <img class="gem-icon" src="assets/diamond.png" alt="gems" /> &amp; collection stay saved in this browser — Discord is only used for identity. (Needs the server from DISCORD_SETUP.md running.)</p>
 
@@ -214,7 +214,7 @@
           <button class="btn btn-outline" id="discord-unlink-btn">Unlink</button>
         </div>
 
-        <h3>👥 Friends</h3>
+        <h3>Friends</h3>
         <div id="friends-section">
           <p class="account-note" id="friends-locked">Link your Discord account to use friends.</p>
           <div id="friends-content" style="display:none;">
@@ -223,7 +223,7 @@
               <input type="text" id="friend-link-input" readonly />
               <button class="btn btn-outline" id="friend-copy-btn">Copy link</button>
             </div>
-            <p class="account-note">🎁 Invite link: when a brand-new player opens it and links Discord, you get <strong>+500 <img class="gem-icon" src="assets/diamond.png" alt="gems" /></strong> (once per invited player). Claim rewards with the gold Invite button in the top bar:</p>
+            <p class="account-note">Invite link: when a brand-new player opens it and links Discord, you get <strong>+500 <img class="gem-icon" src="assets/diamond.png" alt="gems" /></strong> (once per invited player). Claim rewards with the gold Invite button in the top bar:</p>
             <div class="account-form-row">
               <input type="text" id="invite-link-input" readonly />
               <button class="btn btn-outline" id="invite-copy-btn">Copy link</button>
@@ -275,7 +275,7 @@
   <div id="admin-page" class="page-view" style="display:none;">
     <div class="account-dialog page-dialog">
       <div class="account-dialog-header">
-        <h2>🔒 Admin Dashboard</h2>
+        <h2>Admin Dashboard</h2>
         <button class="btn btn-outline" id="admin-back-btn">← Back to Game</button>
       </div>
       <p class="account-note">Manage the card pool (all accounts share it). Access is verified by the backend: enter a server admin key (configured via <code>ADMIN_KEYS</code> on the server — see DISCORD_SETUP.md). The key lives only on the server, never in this page.</p>
@@ -297,7 +297,7 @@
           <button class="btn btn-outline" id="admin-lock-btn">Lock</button>
         </div>
 
-        <h3>💎 Grant to active account</h3>
+        <h3>Grant to active account</h3>
         <p class="account-note">These go to the currently active account (<span id="admin-active-account-name"></span>) and are saved immediately.</p>
         <div class="account-form-row">
           <label for="admin-grant-gems-input"><img class="gem-icon" src="assets/diamond.png" alt="Gems" /></label>
@@ -377,7 +377,7 @@
         </div>
         <div id="admin-card-list"></div>
 
-        <h3>📦 Packs</h3>
+        <h3>Packs</h3>
         <div id="admin-pack-list"></div>
 
         <h3 id="admin-pack-form-title">Add a pack</h3>
@@ -432,6 +432,6 @@
   </div>
 
   <script src="config.js?v=1"></script>
-  <script src="script.js?v=52"></script>
+  <script src="script.js?v=53"></script>
 </body>
 </html>
