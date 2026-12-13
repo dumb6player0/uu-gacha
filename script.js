@@ -1121,14 +1121,28 @@ function sellAllDuplicates() {
   $('#sell-confirm-message').innerHTML =
     `Sell <strong>${soldCount} duplicate standard card${soldCount === 1 ? '' : 's'}</strong> for <strong>+${total} ${GEM_ICON}</strong>?` +
     `<br><br>One copy of each card is kept. Edition cards are not sold.`;
+  sellConfirmAction = null; // the pop-up's OK button runs the duplicates sale
+  $('#sell-confirm-ok-btn').textContent = 'Sell Duplicates';
   $('#sell-confirm-modal').style.display = 'flex';
 }
 
 let pendingSellAll = null; // { kept, soldCount, total } awaiting confirmation
+let sellConfirmAction = null; // custom OK action for the confirm pop-up (e.g. sell just-drawn cards); null = Sell All Duplicates
 
 function closeSellConfirm() {
   $('#sell-confirm-modal').style.display = 'none';
   pendingSellAll = null;
+  sellConfirmAction = null;
+}
+
+function confirmSellConfirm() {
+  if (sellConfirmAction) {
+    const action = sellConfirmAction;
+    sellConfirmAction = null;
+    action();
+    return;
+  }
+  confirmSellAllDuplicates();
 }
 
 function confirmSellAllDuplicates() {
@@ -2630,6 +2644,7 @@ async function openPacks(packCount, free = false) {
   // are in flight, the old page must not be clickable (no double-opens and
   // no accidentally collecting the previous cards).
   $('#collect-btn').style.display = 'none';
+  $('#sell-all-btn').style.display = 'none';
   $('#reopen-btn').style.display = 'none';
   $('#flip-all-btn').style.display = 'none';
 
@@ -2652,6 +2667,7 @@ async function openPacks(packCount, free = false) {
   finishPackIntro(); // cancel any intro still running from the previous open
   $('#card-grid').innerHTML = '';
   $('#collect-btn').style.display = 'none';
+  $('#sell-all-btn').style.display = 'none';
   $('#reopen-btn').style.display = 'none';
   $('#flip-all-btn').style.display = 'none';
 
@@ -2796,6 +2812,13 @@ function updateReopenBtnLabel() {
 function showRevealCompleteButtons() {
   const drawnSnapshot = pendingCards;
   $('#flip-all-btn').style.display = 'none';
+  const sellBtn = $('#sell-all-btn');
+  if (sellBtn) {
+    const total = drawnSnapshot.reduce((sum, c) => sum + sellValue(c), 0);
+    sellBtn.innerHTML = `Sell All · ${total} ${GEM_ICON}`;
+    sellBtn.style.display = 'inline-block';
+    sellBtn.onclick = sellAllDrawnCards;
+  }
   const collectBtn = $('#collect-btn');
   collectBtn.style.display = 'inline-block';
   collectBtn.onclick = () => collectCards(drawnSnapshot);
@@ -2818,6 +2841,7 @@ function keepCurrentCardsAndReopen() {
   totalCards = 0;
   revealedCount = 0;
   $('#collect-btn').style.display = 'none';
+  $('#sell-all-btn').style.display = 'none';
   $('#reopen-btn').style.display = 'none';
   if (!canAfford) {
     // Can't afford another pack: keep the cards, then head back to the menu.
@@ -2877,6 +2901,30 @@ function collectCards(drawn) {
   if (!added) return; // nothing to collect
   showToast(`Added ${added} cards to your collection!`, 'success');
   closeReveal(); // return to the main menu; reveal section is hidden
+}
+
+function sellAllDrawnCards() {
+  // Sell every just-drawn card instead of adding them to the collection.
+  const drawn = pendingCards;
+  if (!drawn || !drawn.length) return;
+  const total = drawn.reduce((sum, c) => sum + sellValue(c), 0);
+  pendingSellAll = null;
+  sellConfirmAction = () => {
+    $('#sell-confirm-modal').style.display = 'none';
+    const count = drawn.length;
+    state.gems += total;
+    save(); // persists + re-renders header (gems / pack buttons)
+    pendingCards = [];
+    totalCards = 0;
+    revealedCount = 0;
+    showToast(`Sold ${count} card${count === 1 ? '' : 's'} for +${total} {gem}!`, 'success');
+    closeReveal();
+  };
+  $('#sell-confirm-message').innerHTML =
+    `Sell <strong>all ${drawn.length} card${drawn.length === 1 ? '' : 's'}</strong> you just drew for <strong>+${total} ${GEM_ICON}</strong>?` +
+    `<br><br>They will NOT be added to your collection.`;
+  $('#sell-confirm-ok-btn').textContent = 'Sell All';
+  $('#sell-confirm-modal').style.display = 'flex';
 }
 
 /* ---------- Boot ---------- */
@@ -3094,7 +3142,7 @@ function init() {
   $('#sell-duplicates-btn').addEventListener('click', sellAllDuplicates);
 
   // Sell All Duplicates pop-up buttons / backdrop / Esc
-  $('#sell-confirm-ok-btn').addEventListener('click', confirmSellAllDuplicates);
+  $('#sell-confirm-ok-btn').addEventListener('click', confirmSellConfirm);
   $('#sell-confirm-cancel-btn').addEventListener('click', closeSellConfirm);
   $('#sell-confirm-modal').addEventListener('click', (e) => {
     if (e.target.id === 'sell-confirm-modal') closeSellConfirm();
