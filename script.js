@@ -2963,6 +2963,10 @@ function init() {
 
   $('#qty-minus').addEventListener('click', () => changeBulkQty(-1));
   $('#qty-plus').addEventListener('click', () => changeBulkQty(1));
+  const bulkAllBtn = $('#bulk-all-btn');
+  if (bulkAllBtn) {
+    bulkAllBtn.addEventListener('click', bulkAll);
+  }
   $('#qty-input').addEventListener('input', () => {
     const val = parseInt($('#qty-input').value, 10);
     if (isNaN(val)) return;
@@ -3202,6 +3206,25 @@ function maxAffordableBulkPacks() {
   return Math.floor(state.gems / pack.cost);
 }
 
+// Bulk All: open as many packs of the selected pack as the current gem
+// balance affords. Recomputed at click time, so gem regen that landed
+// while the controls were open is included. Any remainder smaller than
+// one pack's cost stays in the player's balance.
+function bulkAll() {
+  const count = maxAffordableBulkPacks();
+  if (!isFinite(count)) return; // free pack: "all" is meaningless, button is hidden
+  if (count < 1) {
+    showToast('Not enough {gem} for even one pack!', 'warn');
+    updateBulkLabel();
+    return;
+  }
+  bulkQty = count;
+  state.bulkQty = bulkQty;
+  save();
+  updateBulkLabel();
+  openPacks(count);
+}
+
 function changeBulkQty(delta) {
   const next = bulkQty + delta;
   if (delta > 0 && next > maxAffordableBulkPacks()) {
@@ -3237,6 +3260,23 @@ function updateBulkLabel() {
   if (plusBtn) plusBtn.disabled = packCost > 0 && (bulkQty + 1) * packCost > state.gems;
   const minusBtn = $('#qty-minus');
   if (minusBtn) minusBtn.disabled = bulkQty <= BULK_MIN;
+  // Bulk All button: shows how many packs the whole balance affords.
+  // Hidden for free packs, where "all" would be infinite.
+  const bulkAllBtn = $('#bulk-all-btn');
+  if (bulkAllBtn) {
+    if (packCost > 0 && isFinite(maxAfford)) {
+      const allCost = maxAfford * packCost;
+      bulkAllBtn.innerHTML = maxAfford >= 1
+        ? `Bulk All · ${maxAfford} pack${maxAfford === 1 ? '' : 's'} · ${allCost} ${GEM_ICON}`
+        : 'Bulk All';
+      bulkAllBtn.disabled = maxAfford < 1;
+      bulkAllBtn.style.display = '';
+    } else {
+      bulkAllBtn.textContent = 'Bulk All';
+      bulkAllBtn.disabled = true;
+      bulkAllBtn.style.display = 'none';
+    }
+  }
   const bulkBtn = $('#bulk-btn');
   if (bulkBtn) {
     bulkBtn.textContent = 'Bulk Open';

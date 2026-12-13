@@ -387,9 +387,28 @@ main { display: grid; gap: 32px; padding-top: 96px; }
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-wrap: wrap;
   gap: 14px;
   margin: 12px 0 0;
 }
+
+.bulk-all-btn {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 0;
+  border: 1px solid #f59e0b;
+  background: rgba(245, 158, 11, 0.15);
+  color: #f59e0b;
+  font-size: 0.85rem;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: var(--transition);
+}
+.bulk-all-btn:hover { background: #f59e0b; color: #171717; }
+.bulk-all-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.bulk-all-btn:disabled:hover { background: rgba(245, 158, 11, 0.15); color: #f59e0b; }
 
 #bulk-btn {
   margin-top: 12px;
