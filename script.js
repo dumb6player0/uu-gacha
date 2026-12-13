@@ -1760,7 +1760,7 @@ async function claimInviteReward() {
 }
 
 function showView(name) {
-  const views = { main: '#main-view', admin: '#admin-page', reveal: '#reveal-page', collection: '#collection-page', profile: '#profile-page' };
+  const views = { main: '#main-view', admin: '#admin-page', reveal: '#reveal-page', collection: '#collection-page', profile: '#profile-page', leaderboard: '#leaderboard-page' };
   Object.entries(views).forEach(([k, sel]) => {
     const el = $(sel);
     if (el) el.style.display = (k === name) ? '' : 'none';
@@ -1883,9 +1883,107 @@ async function openProfilePage() {
   window.scrollTo(0, 0);
   await refreshDiscordOAuth(state); // probe login (and re-render) first
   renderProfileSection(); // hides the profile info when not signed in; Discord/Friends below stays visible
+  submitLeaderboardStats(); // keep the leaderboard snapshot fresh (no-op when logged out)
 }
 
 function closeProfilePage() {
+  showView('main');
+  history.replaceState(null, '', location.pathname + location.search);
+}
+
+/* ---------- Leaderboard (ranked by Account Value, server-stored) ----------
+   Opening the leaderboard (or profile) page while Discord-linked sends a
+   snapshot of this player's Account Value / total rolls / time played /
+   best pull to the backend, which stores it keyed by Discord ID. */
+async function submitLeaderboardStats() {
+  if (!discordOAuthUser) return false;
+  accumulatePlayTime();
+  const top = bestPulls()[0];
+  const best = top ? {
+    name: top.card.name,
+    rarity: top.card.rarity,
+    edition: top.card.edition || '',
+    type: top.card.type || '',
+    img: top.card.img || '',
+  } : null;
+  try {
+    const r = await fetch(`${DISCORD_API_BASE}/api/discord/leaderboard/report`, {
+      method: 'POST', credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        value: accountValue(),
+        rolls: state.totalPacksOpened || 0,
+        timeMs: state.playTimeMs || 0,
+        best,
+      }),
+    });
+    return r.ok;
+  } catch (e) { return false; }
+}
+
+async function renderLeaderboard() {
+  const list = $('#leaderboard-list');
+  if (!list) return;
+  let entries = [];
+  try {
+    const r = await fetch(`${DISCORD_API_BASE}/api/discord/leaderboard`, { credentials: 'include' });
+    if (!r.ok) throw new Error('bad status');
+    entries = ((await r.json()).leaderboard) || [];
+  } catch (e) {
+    list.innerHTML = '<p class="account-note">Could not reach the Discord server right now — try again in a bit (it wakes up on first request).</p>';
+    return;
+  }
+  if (!entries.length) {
+    list.innerHTML = '<p class="account-note">No players ranked yet — link Discord and open this page to claim the first spot! 🏆</p>';
+    return;
+  }
+  const myId = discordOAuthUser ? discordOAuthUser.id : '';
+  list.innerHTML = entries.map((e, i) => {
+    const rank = i + 1;
+    const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : `#${rank}`;
+    const rawAvatar = e.avatar || '';
+    const avatarUrl = rawAvatar && !/^https?:\/\//.test(rawAvatar)
+      ? `https://cdn.discordapp.com/avatars/${e.id}/${rawAvatar}.png?size=128` : rawAvatar;
+    const avatarHtml = avatarUrl
+      ? `<img class="leaderboard-avatar" src="${escapeHtml(avatarUrl)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()" />`
+      : '<span class="leaderboard-avatar leaderboard-avatar-fallback">💬</span>';
+    const bestHtml = e.best ? `
+      <div class="collection-card ${rarityClass(e.best.rarity)} leaderboard-best-card" style="border-color:${RARITIES[e.best.rarity] ? RARITIES[e.best.rarity].color : ''}">
+        ${cardArtHtml(e.best.rarity, e.best.type, e.best.img)}
+        ${editionBadgeHtml(e.best.edition || undefined)}
+      </div>
+      <div class="leaderboard-best-name">${escapeHtml(e.best.name)}</div>
+      <div class="leaderboard-best-sub">${escapeHtml(e.best.rarity)}${e.best.edition ? ' · ' + escapeHtml(e.best.edition) : ''}</div>`
+      : '<div class="leaderboard-best-none">No pulls yet</div>';
+    return `
+    <div class="leaderboard-row${e.id === myId ? ' leaderboard-me' : ''}">
+      <div class="leaderboard-rank">${medal}</div>
+      ${avatarHtml}
+      <div class="leaderboard-main">
+        <div class="leaderboard-name">@${escapeHtml(e.username)}${e.id === myId ? ' <span class="leaderboard-you">(you)</span>' : ''}</div>
+        <div class="leaderboard-stats">
+          <span>🏆 Account Value <strong>${Number(e.value || 0).toLocaleString()}</strong></span>
+          <span>🎴 <strong>${Number(e.rolls || 0).toLocaleString()}</strong> rolls</span>
+          <span>⏱️ <strong>${formatPlayTime(e.timeMs || 0)}</strong></span>
+        </div>
+      </div>
+      <div class="leaderboard-best">${bestHtml}</div>
+    </div>`;
+  }).join('');
+}
+
+async function openLeaderboard() {
+  showView('leaderboard');
+  history.replaceState(null, '', location.pathname + location.search + '#leaderboard');
+  window.scrollTo(0, 0);
+  const list = $('#leaderboard-list');
+  if (list) list.innerHTML = '<p class="account-note">Loading…</p>';
+  await refreshDiscordOAuth(state); // know who's signed in (and sync the pod)
+  if (discordOAuthUser) await submitLeaderboardStats(); // claim/update my spot first
+  await renderLeaderboard();
+}
+
+function closeLeaderboard() {
   showView('main');
   history.replaceState(null, '', location.pathname + location.search);
 }
@@ -2765,6 +2863,8 @@ function init() {
   // Header Collection counter -> collection page (also at #collection)
   $('#collection-btn').addEventListener('click', openCollection);
   $('#collection-back-btn').addEventListener('click', closeCollection);
+  $('#leaderboard-btn').addEventListener('click', openLeaderboard);
+  $('#leaderboard-back-btn').addEventListener('click', closeLeaderboard);
 
   // Discord linking (the only account feature — no local multi-accounts).
   // Logged in -> header pod opens the profile page; logged out -> Discord page.
@@ -2965,6 +3065,7 @@ function init() {
     showToast('Discord sign-in failed — check the server window (PowerShell) for the [discord] error line, then try again.', 'warn');
     history.replaceState(null, '', location.pathname + '#accounts');
   }
+  else if (location.hash === '#leaderboard') openLeaderboard();
   else if (location.hash === '#profile') openProfilePage();
   else if (location.hash === '#collection') openCollection();
   else if (location.hash === '#accounts') openAccountManager();

@@ -4,13 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>UU Gacha</title>
-  <link rel="stylesheet" href="style.css?v=51" />
+  <link rel="stylesheet" href="style.css?v=52" />
 </head>
 <body>
   <div class="game-container">
     <header class="header">
       <h1 class="game-title"><button id="logo-btn" class="logo-btn" type="button" title="Main menu" aria-label="Go to main menu"><img class="site-logo" src="assets/logo.png" alt="UU Gacha" /></button></h1>
       <button class="btn btn-outline header-btn" id="collection-btn" type="button" title="View collection">Collection <span class="stat-value" id="collection-count">0 / 30</span></button>
+      <button class="btn btn-outline header-btn" id="leaderboard-btn" type="button" title="View leaderboard">🏆 Leaderboard</button>
       <div class="player-stats">
         <div class="stat">
           <span class="stat-label"><img class="gem-icon" src="assets/diamond.png" alt="Gems" /></span>
@@ -143,6 +144,18 @@
           <button class="btn btn-outline" id="page-right">→</button>
         </div>
     </section>
+    </div>
+  </div>
+
+  <!-- Leaderboard page (ranked by Account Value) -->
+  <div id="leaderboard-page" class="page-view" style="display:none;">
+    <div class="leaderboard-dialog">
+      <button class="btn btn-outline" id="leaderboard-back-btn">← Back to Game</button>
+      <section class="leaderboard-content">
+        <h2>🏆 Leaderboard</h2>
+        <p class="account-note">Ranked by Account Value. Link Discord and open this page to claim your spot — your Account Value, total rolls, time played and best pull are sent to the board.</p>
+        <div id="leaderboard-list"><p class="account-note">Loading…</p></div>
+      </section>
     </div>
   </div>
 
@@ -419,6 +432,6 @@
   </div>
 
   <script src="config.js?v=1"></script>
-  <script src="script.js?v=51"></script>
+  <script src="script.js?v=52"></script>
 </body>
 </html>
