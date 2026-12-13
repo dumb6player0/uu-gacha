@@ -22,8 +22,6 @@ const ACCOUNTS_KEY = 'gacha_accounts_v1';
 const LEGACY_KEY = 'gacha_collector_v1';
 const POOL_KEY = 'gacha_pool_v1';       // admin-managed card pool (global, all accounts)
 const POOL_REMOVED_KEY = 'gacha_pool_removed_v1'; // built-in ids the admin deleted (so pool merges don't resurrect them)
-const ADMIN_KEY = 'gacha_admin_v1';     // admin password record
-const ADMIN_UNLOCK_KEY = 'gacha_admin_unlocked'; // session flag
 
 const PACKS_KEY = 'gacha_packs_v1'; // admin-managed packs (global, all accounts)
 const PACKS_VERSION_KEY = 'gacha_packs_version_v1';
@@ -1671,83 +1669,77 @@ function closeCollection() {
   history.replaceState(null, '', location.pathname + location.search);
 }
 
-/* ---------- Admin dashboard (LOCAL-only gate; no server security) ----------
-   This password is stored as a hash in this browser's localStorage. It stops
-   casual access, but anyone with access to this browser's storage can bypass
-   it. For real security you'd need a backend. */
-async function hashAdminPassword(pw) {
-  const data = new TextEncoder().encode('gacha_admin:' + pw);
+/* ---------- Admin dashboard (SERVER-side admin key gate) ----------
+   The key lives only in the backend's ADMIN_KEYS env var. Unlocking posts
+   the key to /api/discord/admin/verify; on a match the server sets a signed
+   httpOnly `admin` cookie (30 days). Nothing admin-related is stored in
+   this browser anymore — the old local password/hash is gone. */
+let serverAdmin = false;
+
+async function checkServerAdmin() {
   try {
-    if (window.crypto && crypto.subtle) {
-      const buf = await crypto.subtle.digest('SHA-256', data);
-      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
-    }
-  } catch (e) { /* fall back below */ }
-  // Fallback (non-secure contexts): simple hash, still not real security
-  let h = 5381;
-  const s = 'gacha_admin:' + pw;
-  for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
-  return 'fnv:' + h.toString(16);
+    const r = await fetch(`${DISCORD_API_BASE}/api/discord/admin/me`, { credentials: 'include' });
+    if (!r.ok) { serverAdmin = false; return false; }
+    const d = await r.json();
+    serverAdmin = !!d.admin;
+    return serverAdmin;
+  } catch (e) { serverAdmin = false; return false; }
 }
 
-function isAdminUnlocked() {
-  try { return localStorage.getItem(ADMIN_UNLOCK_KEY) === '1'; } catch (e) { return false; }
-}
-function setAdminUnlocked(v) {
-  try { v ? localStorage.setItem(ADMIN_UNLOCK_KEY, '1') : localStorage.removeItem(ADMIN_UNLOCK_KEY); } catch (e) {}
-}
-
-async function trySetAdminPassword(pw) {
-  if (!pw || pw.length < 4) { showToast('Password must be at least 4 characters', 'warn'); return false; }
-  const hash = await hashAdminPassword(pw);
-  try { localStorage.setItem(ADMIN_KEY, hash); } catch (e) { return false; }
-  setAdminUnlocked(true);
-  return true;
+function showAdminDash() {
+  $('#admin-pw-section').style.display = 'none';
+  $('#admin-dash-section').style.display = '';
+  renderAdminList();
+  renderAdminPackList();
+  resetPackForm();
+  renderAdminGrantCardPicker();
 }
 
-async function checkAdminPassword(pw) {
-  if (!pw) return false;
-  let stored = null;
-  try { stored = localStorage.getItem(ADMIN_KEY); } catch (e) {}
-  if (!stored) return false;
-  return (await hashAdminPassword(pw)) === stored;
-}
-
-function openAdmin() {
+async function openAdmin() {
   const pwSection = $('#admin-pw-section');
   const dashSection = $('#admin-dash-section');
   if (!pwSection || !dashSection) return;
-  if (!isAdminUnlocked()) { pwSection.style.display = ''; dashSection.style.display = 'none'; }
-  else { pwSection.style.display = 'none'; dashSection.style.display = ''; renderAdminList(); renderAdminPackList(); resetPackForm(); renderAdminGrantCardPicker(); }
   showView('admin');
+  const hint = $('#admin-pw-hint');
+  if (hint && !serverAdmin) hint.textContent = 'Checking with the server…';
+  // The server decides: a valid admin cookie from an earlier unlock passes.
+  if (await checkServerAdmin()) { showAdminDash(); return; }
+  pwSection.style.display = '';
+  dashSection.style.display = 'none';
+  if (hint) hint.textContent = 'Enter a server admin key (configured via ADMIN_KEYS on the backend — see DISCORD_SETUP.md).';
 }
 function closeAdmin() {
   showView('main');
 }
-function lockAdmin() { setAdminUnlocked(false); closeAdmin(); showToast('Admin locked', 'info'); }
+async function lockAdmin() {
+  serverAdmin = false;
+  try { await fetch(`${DISCORD_API_BASE}/api/discord/admin/logout`, { method: 'POST', credentials: 'include' }); } catch (e) { /* cookie expires anyway */ }
+  closeAdmin();
+  showToast('Admin locked', 'info');
+}
 
 async function adminAuthSubmit() {
-  const pw = $('#admin-pw-input').value;
-  let stored = null;
-  try { stored = localStorage.getItem(ADMIN_KEY); } catch (e) {}
-  let ok;
-  if (!stored) {
-    if (!confirm('No admin password set yet. Set the password you just entered and open the dashboard?')) return;
-    ok = await trySetAdminPassword(pw);
-    if (ok) showToast('Admin password set — welcome, Admin', 'success');
-  } else {
-    ok = await checkAdminPassword(pw);
-    if (ok) { setAdminUnlocked(true); showToast('Welcome, Admin', 'success'); }
-    else showToast('Incorrect password', 'warn');
-  }
-  if (ok) {
-    $('#admin-pw-input').value = '';
-    $('#admin-pw-section').style.display = 'none';
-    $('#admin-dash-section').style.display = '';
-    renderAdminList();
-    renderAdminPackList();
-    resetPackForm();
-    renderAdminGrantCardPicker();
+  const key = $('#admin-pw-input').value;
+  if (!key) { showToast('Enter an admin key', 'warn'); return; }
+  try {
+    const r = await fetch(`${DISCORD_API_BASE}/api/discord/admin/verify`, {
+      method: 'POST', credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (r.ok && d.ok) {
+      serverAdmin = true;
+      $('#admin-pw-input').value = '';
+      showToast('Welcome, Admin', 'success');
+      showAdminDash();
+      return;
+    }
+    if (r.status === 503) showToast('Server has no ADMIN_KEYS set — add your key on the backend (Render env / .env), then retry.', 'warn');
+    else if (r.status === 401) showToast('Incorrect admin key', 'warn');
+    else showToast(`Could not verify with the server (error ${r.status})`, 'warn');
+  } catch (e) {
+    showToast('Discord server not reachable — admin unlock is verified server-side. Deploy/start the backend first.', 'warn');
   }
 }
 
@@ -1885,7 +1877,7 @@ async function adminSetSignedStock(cardId) {
     });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) {
-      if (r.status === 401) showToast('Sign in with Discord first (💬 Discord page), then set Signed stock.', 'warn');
+      if (r.status === 401) showToast('Unlock Admin with a server key (or sign in with Discord) first, then set Signed stock.', 'warn');
       else if (r.status === 403 && d.error === 'admin_not_configured') showToast('Server has no ADMIN_DISCORD_IDS yet — set it to your Discord ID (see DISCORD_SETUP.md).', 'warn');
       else if (r.status === 403) showToast('Your Discord account is not the server admin for Signed stock.', 'warn');
       else showToast('Could not set Signed stock (server error).', 'warn');
@@ -2564,7 +2556,7 @@ function init() {
   const detailModal = $('#card-detail-modal');
   if (detailModal) detailModal.addEventListener('click', (e) => { if (e.target === detailModal) closeCardDetail(); });
 
-  // Admin dashboard (local password gate)
+  // Admin dashboard (server-side admin key gate)
   $('#admin-btn').addEventListener('click', openAdmin);
   $('#admin-back-btn').addEventListener('click', closeAdmin);
   $('#admin-auth-btn').addEventListener('click', adminAuthSubmit);

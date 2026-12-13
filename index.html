@@ -207,14 +207,14 @@
         <h2>🔒 Admin Dashboard</h2>
         <button class="btn btn-outline" id="admin-back-btn">← Back to Game</button>
       </div>
-      <p class="account-note">Manage the card pool (all accounts share it). Local-only: the password is stored as a hash in this browser — this is a convenience lock, not real server security.</p>
+      <p class="account-note">Manage the card pool (all accounts share it). Access is verified by the backend: enter a server admin key (configured via <code>ADMIN_KEYS</code> on the server — see DISCORD_SETUP.md). The key lives only on the server, never in this page.</p>
 
       <div id="admin-pw-section">
         <h3>Unlock</h3>
-        <p class="account-note" id="admin-pw-hint">Enter the admin password. If none is set yet, you'll be asked to set one.</p>
+        <p class="account-note" id="admin-pw-hint">Enter a server admin key (configured via ADMIN_KEYS on the backend — see DISCORD_SETUP.md).</p>
         <div class="account-form-row">
-          <label for="admin-pw-input">Password</label>
-          <input type="password" id="admin-pw-input" placeholder="Admin password" />
+          <label for="admin-pw-input">Admin Key</label>
+          <input type="password" id="admin-pw-input" placeholder="Server admin key" />
           <button class="btn btn-primary" id="admin-auth-btn">Unlock</button>
         </div>
       </div>
@@ -361,6 +361,6 @@
   </div>
 
   <script src="config.js?v=1"></script>
-  <script src="script.js?v=39"></script>
+  <script src="script.js?v=40"></script>
 </body>
 </html>

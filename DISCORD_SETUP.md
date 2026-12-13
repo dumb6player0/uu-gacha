@@ -139,6 +139,30 @@ recorded at first login, so clearing browser data / new browsers don't
 reset it; already-known users and self-invites never pay. The invitee
 gets a "You joined via @X's invite!" toast (no reward for them).
 
+## Admin access (server admin keys)
+
+The Admin dashboard is unlocked **server-side** — there is no password in
+the page's code or in browser storage anymore.
+
+- Set `ADMIN_KEYS` on the server (comma-separated; make up long random
+  keys). Locally: add it to `.env`. On Render: Environment tab. Never
+  commit it anywhere.
+- In game: **Admin → enter a key → Unlock**. The server checks it
+  (`POST /api/discord/admin/verify`) and, on a match, sets a signed
+  httpOnly `admin` cookie for 30 days — reopening the Admin page later
+  passes automatically until you click **Lock** or the cookie expires.
+- Wrong key → rejected (401); no keys configured on the server → 503 with
+  a hint in the UI. Multiple keys work (share one with a trusted helper
+  without sharing yours).
+- The same admin standing also authorizes setting Signed-card stock
+  (below): either the admin-key cookie **or** a Discord session whose ID
+  is in `ADMIN_DISCORD_IDS`.
+
+Honest limits: admin key checks protect the dashboard UI and server
+endpoints (stock changes). Card/pack CRUD and gem/card grants still edit
+this browser's local save files, which anyone can tamper with in their own
+browser — that's inherent to the client-only save design.
+
 ## Signed-edition limited stock
 
 Signed cards are **server-limited**: the backend keeps a per-card stock of
@@ -155,10 +179,11 @@ card defaults to **0** — no Signed copies exist until the admin sets some.
   (asleep/offline, timeout), the Signed is kept as-is (offline fallback) —
   stock is enforced whenever the server answers.
 - Setting stock: in-game Admin page → each card row has a "Signed stock"
-  control. The server only accepts changes from a signed-in Discord user
-  whose ID is listed in the **`ADMIN_DISCORD_IDS`** env var (comma-separated;
-  find your ID in your `/#friend=<id>` link). Unset = nobody can change
-  stock. Locally, add it to `.env`; on Render, add it as an env var.
+  control. The server only accepts changes from a server admin: either an
+  unlocked admin key (see above) or a signed-in Discord user whose ID is
+  listed in the **`ADMIN_DISCORD_IDS`** env var (comma-separated; find your
+  ID in your `/#friend=<id>` link). Neither configured = nobody can change
+  stock. Locally, add to `.env`; on Render, add as env vars.
 - Like `friends.json`, `signed_stock.json` sits on the host's disk — a
   Render redeploy may reset it to empty (all zero). Re-set the numbers in
   the Admin page after redeploying if you notice Signed cards vanished.
