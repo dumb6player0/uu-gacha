@@ -383,6 +383,13 @@ main { display: grid; gap: 32px; padding-top: 96px; }
   border: 1px solid rgba(255, 255, 255, 0.35);
 }
 
+.site-footer {
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.85rem;
+  margin: 28px 0 8px;
+}
+
 .bulk-controls {
   display: flex;
   align-items: center;
