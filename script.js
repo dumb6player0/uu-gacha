@@ -216,6 +216,9 @@ async function claimSignedCopy(cardId) {
     if (r.status === 401) return false; // not Discord-linked
     if (!r.ok) return true; // server trouble -> keep Signed
     const d = await r.json();
+    if (typeof d.remaining === 'number' && typeof signedStockCache !== 'undefined') {
+      signedStockCache[cardId] = d.remaining; // keep the Signed showcase counts fresh
+    }
     return !!d.ok; // ok:false = out of stock
   } catch (e) { return true; } // unreachable -> keep Signed
 }
@@ -845,6 +848,7 @@ function renderCollection(filter) {
     if (rightBtn) rightBtn.disabled = currentPage >= totalPages - 1;
   }
   renderRecentPulls(); // keep the main-menu Recent Pulls list in sync
+  renderSignedMenu(); // keep the Signed showcase counts in sync (claims decrement)
 }
 
 /* ---------- Recent pulls (main menu, under the pack menu) ---------- */
@@ -882,6 +886,65 @@ function renderRecentPulls() {
         : '<span class="recent-edition recent-edition-standard">Standard</span>'}
       <span class="recent-pull-time">${timeAgoLabel(c.pulledAt)}</span>
     </div>`).join('');
+}
+
+/* ---------- Signed showcase (main menu, between packs and recent pulls) ----------
+   Shows one card at a time that still has Signed stock > 0 on the server,
+   with ‹ › to browse. Stock comes from the same signedStockCache the
+   Admin page uses; refreshSignedMenu() re-fetches it from the backend. */
+let signedMenuIndex = 0;
+
+function signedMenuEntries() {
+  return cardPool
+    .filter(c => (signedStockCache[c.id] || 0) > 0)
+    .map(c => ({ card: c, stock: signedStockCache[c.id] }))
+    .sort((a, b) => (RARITY_RANK[a.card.rarity] ?? 99) - (RARITY_RANK[b.card.rarity] ?? 99)
+      || a.card.name.localeCompare(b.card.name));
+}
+
+function renderSignedMenu() {
+  const wrap = $('#signed-showcase-card');
+  if (!wrap) return;
+  const entries = signedMenuEntries();
+  const prevBtn = $('#signed-prev'), nextBtn = $('#signed-next'), counter = $('#signed-showcase-counter');
+  const showNav = entries.length > 1;
+  if (prevBtn) prevBtn.style.display = showNav ? '' : 'none';
+  if (nextBtn) nextBtn.style.display = showNav ? '' : 'none';
+  if (!entries.length) {
+    wrap.innerHTML = '<p class="account-note">No Signed copies in stock right now. Check back later!</p>';
+    if (counter) counter.textContent = '';
+    signedMenuIndex = 0;
+    return;
+  }
+  signedMenuIndex = ((signedMenuIndex % entries.length) + entries.length) % entries.length;
+  const { card, stock } = entries[signedMenuIndex];
+  wrap.innerHTML = `
+    <div class="collection-card ${rarityClass(card.rarity)} signed-showcase-card" style="border-color:${RARITIES[card.rarity] ? RARITIES[card.rarity].color : ''}">
+      ${cardArtHtml(card.rarity, card.type, card.img)}
+      ${editionBadgeHtml('Signed')}
+      <div class="card-name">${escapeHtml(card.name)}</div>
+      <div class="card-type">${escapeHtml(card.type)} · ${escapeHtml(card.rarity)}</div>
+    </div>
+    <div class="signed-copies-left">${stock} cop${stock === 1 ? 'y' : 'ies'} left</div>`;
+  if (counter) counter.textContent = entries.length > 1 ? `${signedMenuIndex + 1} / ${entries.length}` : '';
+}
+
+async function refreshSignedMenu() {
+  const ids = cardPool.map(c => c.id).filter(Boolean);
+  if (ids.length) {
+    try {
+      const r = await fetch(`${DISCORD_API_BASE}/api/discord/signed/stock?ids=${encodeURIComponent(ids.join(','))}`, { credentials: 'include' });
+      if (r.ok) { const d = await r.json(); signedStockCache = { ...(d.stock || {}) }; }
+    } catch (e) { /* server unreachable: render from whatever cache we have */ }
+  }
+  renderSignedMenu();
+}
+
+function stepSignedMenu(delta) {
+  const len = signedMenuEntries().length;
+  if (!len) return;
+  signedMenuIndex = ((signedMenuIndex + delta) % len + len) % len;
+  renderSignedMenu();
 }
 
 /* ---------- Card detail popup ---------- */
@@ -1924,6 +1987,7 @@ async function adminSetSignedStock(cardId) {
     signedStockCache[cardId] = d.remaining;
     const span = signedStockEl('[data-signed-val]', cardId);
     if (span) span.textContent = String(d.remaining);
+    renderSignedMenu(); // reflect the new stock in the main-menu showcase too
     showToast(`Signed stock for "${card ? card.name : cardId}" set to ${d.remaining}.`, 'success');
   } catch (e) {
     showToast('Discord server not reachable — Signed stock is managed server-side.', 'warn');
@@ -2732,6 +2796,9 @@ function init() {
 
   updateBulkLabel();
   renderRecentPulls(); // first paint of the main-menu Recent Pulls list
+  refreshSignedMenu(); // first paint of the Signed showcase (fetches server stock)
+  $('#signed-prev').addEventListener('click', () => stepSignedMenu(-1));
+  $('#signed-next').addEventListener('click', () => stepSignedMenu(1));
 
   // Returning from the Discord OAuth round-trip lands back on Accounts
   if (/^#(?:friend|invite)=\d{17,20}$/.test(location.hash)) {

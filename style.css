@@ -843,6 +843,41 @@ body.reveal-active #reveal-page { padding-top: 28px; }
 .recent-edition { padding: 2px 8px; font-size: 0.72rem; font-weight: 700; white-space: nowrap; border-radius: 0; }
 .recent-edition-standard { background: #262626; color: var(--muted); border: 1px solid #404040; }
 .recent-pull-time { color: var(--muted); font-size: 0.82rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* Signed showcase (main menu, between pack menu and Recent Pulls) */
+.signed-menu-section {
+  margin-top: 28px;
+  background: var(--panel);
+  border: 1px solid #404040;
+  padding: 18px 20px;
+  box-shadow: var(--shadow);
+}
+.signed-menu-section h2 { font-size: 1.25rem; margin-bottom: 12px; }
+.signed-showcase {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 18px;
+}
+.signed-showcase-card { animation: signedShowcaseIn 0.25s ease; }
+@keyframes signedShowcaseIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.signed-copies-left {
+  text-align: center;
+  font-weight: 700;
+  color: #7dd3fc;
+  margin-top: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.signed-showcase-counter {
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.82rem;
+  margin-top: 6px;
+  min-height: 1em;
+}
 .collection-progress-text {
   color: var(--accent);
   font-weight: 700;

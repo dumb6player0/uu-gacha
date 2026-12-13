@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>UU Gacha</title>
-  <link rel="stylesheet" href="style.css?v=41" />
+  <link rel="stylesheet" href="style.css?v=42" />
 </head>
 <body>
   <div class="game-container">
@@ -67,6 +67,17 @@
             </div>
           </div>
         </div>
+      </section>
+
+      <!-- Signed copies showcase (server-side stock > 0 only) -->
+      <section class="signed-menu-section">
+        <h2>Signed Copies</h2>
+        <div class="signed-showcase">
+          <button class="pack-nav-btn" id="signed-prev" title="Previous Signed card">‹</button>
+          <div id="signed-showcase-card"><p class="account-note">No Signed copies in stock right now. Check back later!</p></div>
+          <button class="pack-nav-btn" id="signed-next" title="Next Signed card">›</button>
+        </div>
+        <div class="signed-showcase-counter" id="signed-showcase-counter"></div>
       </section>
 
       <!-- Recent pulls (newest first) -->
@@ -367,6 +378,6 @@
   </div>
 
   <script src="config.js?v=1"></script>
-  <script src="script.js?v=41"></script>
+  <script src="script.js?v=42"></script>
 </body>
 </html>
