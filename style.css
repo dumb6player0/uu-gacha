@@ -390,6 +390,19 @@ main { display: grid; gap: 32px; padding-top: 96px; }
   margin: 28px 0 8px;
 }
 
+.site-footer-links {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.site-footer-links a {
+  text-decoration: none;
+  display: inline-block;
+}
+
 .bulk-controls {
   display: flex;
   align-items: center;
