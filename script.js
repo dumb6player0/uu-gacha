@@ -3206,10 +3206,11 @@ function maxAffordableBulkPacks() {
   return Math.floor(state.gems / pack.cost);
 }
 
-// Bulk All: open as many packs of the selected pack as the current gem
-// balance affords. Recomputed at click time, so gem regen that landed
-// while the controls were open is included. Any remainder smaller than
-// one pack's cost stays in the player's balance.
+// Bulk All: set the bulk quantity to as many packs of the selected pack
+// as the current gem balance affords — it only sets the number, the
+// player still presses Bulk Open to actually open them. Recomputed at
+// click time, so gem regen that landed while the controls were open is
+// included. Any remainder smaller than one pack's cost stays untouched.
 function bulkAll() {
   const count = maxAffordableBulkPacks();
   if (!isFinite(count)) return; // free pack: "all" is meaningless, button is hidden
@@ -3222,7 +3223,6 @@ function bulkAll() {
   state.bulkQty = bulkQty;
   save();
   updateBulkLabel();
-  openPacks(count);
 }
 
 function changeBulkQty(delta) {
