@@ -25,12 +25,12 @@ const POOL_REMOVED_KEY = 'gacha_pool_removed_v1'; // built-in ids the admin dele
 
 const PACKS_KEY = 'gacha_packs_v1'; // admin-managed packs (global, all accounts)
 const PACKS_VERSION_KEY = 'gacha_packs_version_v1';
-const PACKS_VERSION = 13; // bump to force the built-in pack updates below onto existing saves
+const PACKS_VERSION = 14; // bump to force the built-in pack updates below onto existing saves
 const REMOVED_PACK_IDS = ['platinum', 'diamond', 'mythic']; // packs removed in v3
 // Per-pack rarity chances (%). Boosted packs use their own odds instead of the
 // global RARITIES weights; any rarity missing from a pack's map means 0% there.
-const BOOSTED_I_RATES = { Common: 28.705, Uncommon: 44, Rare: 20, Epic: 7, Legendary: 0.275, Mythic: 0.02 };
-const BOOSTED_II_RATES = { Common: 0, Uncommon: 16.57, Rare: 50, Epic: 33, Legendary: 0.4, Mythic: 0.03 };
+const BOOSTED_I_RATES = { Common: 28.115, Uncommon: 44, Rare: 20, Epic: 7, Legendary: 0.825, Mythic: 0.06 };
+const BOOSTED_II_RATES = { Common: 0, Uncommon: 15.71, Rare: 50, Epic: 33, Legendary: 1.2, Mythic: 0.09 };
 const DEFAULT_PACKS = [
   { id: 'daily',   name: 'Daily Pack',   cost: 0, size: 5, pool: null, img: 'assets/packs/daily.png', isDaily: true, desc: 'One FREE pack per day!' },
   { id: 'basic',   name: 'Basic Pack',   cost: 100, size: 5, pool: null, img: 'assets/packs/basic.png?v=2', desc: 'Contains 5 random cards. Guaranteed at least 1 Rare or better!' },
@@ -61,6 +61,9 @@ function loadPacks() {
   // v11: boosted art restored to the same 1024x1024 canvas as Basic (?v=2).
   // v12: Boosted II artwork scaled to 96% (it read slightly larger); ?v=3.
   // v13: artwork for the Daily Pack.
+  // v14: Legendary/Mythic TRIPLED on every pack (built-in tables above and
+  // the global RARITIES weights; custom packs adjusted in place by the x3
+  // block below, taking the added % from Common or Uncommon).
   try {
     if (localStorage.getItem(PACKS_VERSION_KEY) !== String(PACKS_VERSION)) {
       const boosted = {
@@ -77,7 +80,7 @@ function loadPacks() {
         changed = true;
         return { ...p, name: b.name, cost: b.cost, size: b.size, rarityRates: { ...b.rarityRates }, desc: b.desc };
       });
-      // v6: DOUBLE Legendary/Mythic on custom-rate packs (built-ins above
+      // v14: TRIPLE Legendary/Mythic on custom-rate packs (built-ins above
       // already carry the new tables), taking the added % from Common,
       // or Uncommon if the pack has no Common chance.
       packs = packs.map(p => {
@@ -86,9 +89,9 @@ function loadPacks() {
         const myth = p.rarityRates.Mythic || 0;
         if (leg <= 0 && myth <= 0) return p;
         const rates = { ...p.rarityRates };
-        rates.Legendary = leg * 2;
-        rates.Mythic = myth * 2;
-        let needed = leg + myth; // the extra % the doubling adds
+        rates.Legendary = leg * 3;
+        rates.Mythic = myth * 3;
+        let needed = 2 * (leg + myth); // the extra % the tripling adds
         if ((rates.Common || 0) > 0) {
           const take = Math.min(needed, rates.Common);
           rates.Common -= take;
@@ -160,12 +163,12 @@ function clampPackIndex() {
 }
 
 const RARITIES = {
-  Common:    { color: '#94a3b8', weight: 46.795 },
+  Common:    { color: '#94a3b8', weight: 46.385 },
   Uncommon:  { color: '#22c55e', weight: 32 },
   Rare:      { color: '#3b82f6', weight: 16 },
   Epic:      { color: '#a855f7', weight: 5 },
-  Legendary: { color: '#f59e0b', weight: 0.2 },
-  Mythic:    { color: '#e11d48', weight: 0.005 },
+  Legendary: { color: '#f59e0b', weight: 0.6 },
+  Mythic:    { color: '#e11d48', weight: 0.015 },
 };
 
 // Card editions: rolled per drawn card. Remaining chance = no edition.
@@ -701,8 +704,8 @@ function weightedPick(weights) {
 // PROPORTIONALLY to the pack's own weights for those rarities (i.e. the
 // pack's normal odds conditioned on "Rare or better"). This keeps the
 // guarantee without inflating Legendary/Mythic: with global weights
-// (Rare 16 / Epic 5 / Legendary 0.1 / Mythic 0.0025) the slot is ~75.8%
-// Rare, ~23.7% Epic, ~0.47% Legendary, ~0.012% Mythic. Falls back to a
+// (Rare 16 / Epic 5 / Legendary 0.6 / Mythic 0.015) the slot is ~74.0%
+// Rare, ~23.1% Epic, ~2.78% Legendary, ~0.07% Mythic. Falls back to a
 // normal roll if the pack has no Rare+ weight at all.
 function guaranteedRarePlus(weights) {
   const rarePlus = {};
