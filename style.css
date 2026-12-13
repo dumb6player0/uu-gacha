@@ -123,6 +123,18 @@ button { border-radius: 0 !important; }
   font-weight: 600;
 }
 
+/* Header Collection counter doubles as the "open collection page" button */
+.stat-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  color: inherit;
+  cursor: pointer;
+  transition: filter 0.12s ease;
+}
+.stat-btn:hover { filter: brightness(1.4); }
+
 .stat-label { color: var(--muted); }
 
 /* Diamond gem icon (assets/diamond.png) used in place of the word "Gem(s)" */
@@ -808,6 +820,9 @@ body.reveal-active #reveal-page { padding-top: 28px; }
   margin-bottom: 8px;
 }
 .collection-section h2 { font-size: 1.5rem; }
+/* Collection page wrapper (single flex child of .page-view, like .page-dialog) */
+.collection-dialog { width: min(1100px, 96vw); }
+#collection-back-btn { margin-bottom: 18px; }
 .collection-progress-text {
   color: var(--accent);
   font-weight: 700;

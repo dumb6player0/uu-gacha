@@ -1615,7 +1615,7 @@ async function claimInviteReward() {
 }
 
 function showView(name) {
-  const views = { main: '#main-view', accounts: '#accounts-page', admin: '#admin-page', reveal: '#reveal-page' };
+  const views = { main: '#main-view', accounts: '#accounts-page', admin: '#admin-page', reveal: '#reveal-page', collection: '#collection-page' };
   Object.entries(views).forEach(([k, sel]) => {
     const el = $(sel);
     if (el) el.style.display = (k === name) ? '' : 'none';
@@ -1633,6 +1633,18 @@ function openAccountManager() {
 
 function closeAccountManager() {
   showView('main');
+}
+
+function openCollection() {
+  renderCollection(activeFilter);
+  showView('collection');
+  refreshDiscordOAuth(state); // keep the Discord pod/status in sync, like openAccountManager
+  history.replaceState(null, '', location.pathname + location.search + '#collection');
+}
+
+function closeCollection() {
+  showView('main');
+  history.replaceState(null, '', location.pathname + location.search);
 }
 
 /* ---------- Admin dashboard (LOCAL-only gate; no server security) ----------
@@ -2410,6 +2422,10 @@ function init() {
     window.scrollTo(0, 0);
   });
 
+  // Header Collection counter -> collection page (also at #collection)
+  $('#collection-btn').addEventListener('click', openCollection);
+  $('#collection-back-btn').addEventListener('click', closeCollection);
+
   // Discord linking (the only account feature — no local multi-accounts)
   $('#accounts-btn').addEventListener('click', openAccountManager);
   $('#account-back-btn').addEventListener('click', closeAccountManager);
@@ -2595,6 +2611,7 @@ function init() {
     showToast('Discord sign-in failed — check the server window (PowerShell) for the [discord] error line, then try again.', 'warn');
     history.replaceState(null, '', location.pathname + '#accounts');
   }
+  else if (location.hash === '#collection') openCollection();
   else if (location.hash === '#accounts') openAccountManager();
   else refreshDiscordOAuth(state); // sync a verified Discord username if signed in
 }

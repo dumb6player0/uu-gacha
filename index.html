@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>UU Gacha</title>
-  <link rel="stylesheet" href="style.css?v=36" />
+  <link rel="stylesheet" href="style.css?v=37" />
 </head>
 <body>
   <div class="game-container">
@@ -16,10 +16,10 @@
           <span class="stat-value" id="gems">500</span>
         </div>
         <div class="stat divider"></div>
-        <div class="stat">
+        <button class="stat stat-btn" id="collection-btn" type="button" title="View collection">
           <span class="stat-label">Collection</span>
           <span class="stat-value" id="collection-count">0 / 30</span>
-        </div>
+        </button>
       </div>
       <div class="header-middle">
         <button class="btn btn-outline header-btn" id="accounts-btn">💬 Discord</button>
@@ -72,8 +72,15 @@
         </div>
       </section>
 
-      <!-- Collection -->
-      <section class="collection-section">
+    </main>
+  </div>
+
+  <!-- Collection (its own page, like Accounts/Admin — open via the header
+       Collection counter or directly at /uu-gacha#collection) -->
+  <div id="collection-page" class="page-view" style="display:none;">
+    <div class="collection-dialog">
+    <button class="btn btn-outline" id="collection-back-btn">← Back to Game</button>
+    <section class="collection-section">
         <div class="collection-title-row">
           <h2>My Collection</h2>
           <span class="collection-progress-text" id="collection-progress-text">0% · 0 of 0 cards</span>
@@ -114,15 +121,15 @@
           </select>
           <button class="btn sell-btn" id="sell-duplicates-btn" title="Sell extra copies of standard (no-edition) cards, keeping one copy of each">Sell All Duplicates</button>
         </div>
-        <p id="empty-collection" style="display:none;">Your collection is empty. Open some packs!</p>
+        <p id="empty-collection" style="display:none;">Your collection is empty. Go back and open some packs!</p>
         <div class="collection-grid" id="collection-grid"></div>
         <div id="pagination-controls">
           <button class="btn btn-outline" id="page-left">←</button>
           <span id="page-indicator">Page 1 of 1</span>
           <button class="btn btn-outline" id="page-right">→</button>
         </div>
-      </section>
-    </main>
+    </section>
+    </div>
   </div>
 
   <!-- Pack opening reveal (its own page, like Accounts/Admin) -->
@@ -357,6 +364,6 @@
   </div>
 
   <script src="config.js?v=1"></script>
-  <script src="script.js?v=37"></script>
+  <script src="script.js?v=38"></script>
 </body>
 </html>
