@@ -233,6 +233,20 @@ function sellValue(card) {
   return Math.round(base * (1 + bonus / 100));
 }
 
+// Account Value: score of the whole collection. Each owned copy adds its
+// rarity points + its edition points (Standard edition = 0 bonus points).
+const ACCOUNT_VALUE_RARITY = { Common: 1, Uncommon: 2, Rare: 4, Epic: 10, Legendary: 100, Mythic: 250 };
+const ACCOUNT_VALUE_EDITION = { Foil: 10, Holo: 25, FullArt: 50, Golden: 100, Signed: 1000 };
+
+function accountValue() {
+  let total = 0;
+  for (const c of state.collection) {
+    total += (ACCOUNT_VALUE_RARITY[c.rarity] || 0)
+      + (c.edition ? (ACCOUNT_VALUE_EDITION[c.edition] || 0) : 0);
+  }
+  return total;
+}
+
 const TYPE_ICONS = {
   Character: '<svg viewBox="0 0 32 32"><path d="M16 6c-3.3 0-6 2.7-6 6v4c0 1.1 0.9 2 2 2h8c1.1 0 2-0.9 2-2v-4c0-3.3-2.7-6-6-6z"/><path d="M10 16c0-2.2 1.8-4 4-4s4 1.8 4 4c0 1.1-0.9 2-2 2h-4c-1.1 0-2-0.9-2-2z" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></svg>',
   Weapon:    '<svg viewBox="0 0 32 32"><path d="M12 6l10 10-6 6-10-10z"/><path d="M20 14l-6 6M16 10l6-6" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></svg>',
@@ -1856,6 +1870,8 @@ function renderProfileSection() {
   if (packsEl) packsEl.textContent = String(state.totalPacksOpened || 0);
   const timeEl = $('#profile-stat-time');
   if (timeEl) timeEl.textContent = formatPlayTime(state.playTimeMs || 0);
+  const valueEl = $('#profile-stat-value');
+  if (valueEl) valueEl.textContent = accountValue().toLocaleString();
   profileBestIndex = 0;
   renderBestPulls();
   menu.style.display = '';

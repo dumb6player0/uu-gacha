@@ -947,7 +947,7 @@ body.reveal-active #reveal-page { padding-top: 28px; }
 }
 .profile-menu-name { font-size: 1.3rem; font-weight: 700; }
 .profile-menu-sub { color: var(--muted); font-size: 0.85rem; }
-.profile-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
+.profile-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 18px; }
 .profile-stat {
   background: var(--panel-2);
   border: 1px solid #404040;
