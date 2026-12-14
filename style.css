@@ -55,11 +55,11 @@ button { border-radius: 0 !important; }
 
 .header {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap; /* all top-bar buttons stay on one row */
   align-items: center;
   justify-content: space-between;
-  gap: 8px 20px;
-  padding: 8px 20px;
+  gap: 6px 10px;
+  padding: 6px 12px;
   border-bottom: 1px solid #404040;
   position: fixed;
   top: 0;
@@ -82,11 +82,12 @@ button { border-radius: 0 !important; }
      carries margin-left:auto to push gems/Discord/Admin/daily right */
 }
 .site-logo {
-  height: 52px;
+  height: 42px;
   width: auto;
-  max-width: 220px;
+  max-width: 180px;
   object-fit: contain;
   display: block;
+  flex: none;
 }
 /* Logo doubles as a "go to main menu" button */
 .logo-btn {
@@ -100,28 +101,34 @@ button { border-radius: 0 !important; }
 }
 .logo-btn:hover { transform: scale(1.05); filter: brightness(1.15); }
 .logo-btn:active { transform: scale(0.97); }
+@media (max-width: 1100px) {
+  /* Too narrow for one row: let the top bar wrap again instead of overflowing */
+  .header { flex-wrap: wrap; }
+}
 @media (max-width: 640px) {
-  .site-logo { height: 40px; max-width: 160px; }
+  .site-logo { height: 36px; max-width: 150px; }
 }
 
 .player-stats {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 10px;
   margin-left: auto; /* push gems pod + Discord/Admin/daily to the far right */
   background: var(--panel);
-  padding: 10px 18px;
-  border-radius: 50px;
+  padding: 6px 12px;
+  border-radius: 0; /* square corners, like every other button */
   border: 1px solid #404040;
   box-shadow: var(--shadow);
+  flex: none;
 }
 
 .stat {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 0.95rem;
+  font-size: 0.85rem;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .stat-label { color: var(--muted); }
@@ -142,7 +149,7 @@ button { border-radius: 0 !important; }
 #collection-btn:hover #collection-count { color: #000; }
 .stat.divider {
   width: 1px;
-  height: 24px;
+  height: 18px;
   background: #404040;
   margin: 0 4px;
 }
@@ -150,25 +157,27 @@ button { border-radius: 0 !important; }
 .header-actions {
   display: flex;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
+  flex: none;
 }
 .header-middle {
   display: flex;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
+  flex: none;
 }
-.header-btn { padding: 6px 12px; font-size: 0.85rem; white-space: nowrap; }
+.header-btn { padding: 4px 9px; font-size: 0.78rem; white-space: nowrap; flex: none; }
 /* Invite-reward claim button (gold, appears in the top bar when gems are waiting) */
 .invite-btn { background: #f59e0b; border-color: #f59e0b; color: #171717; font-weight: 800; }
 .invite-btn:hover { filter: brightness(1.1); }
 /* Discord pod: replaces the header Discord button once linked (avatar + @name) */
-.discord-pod { display: inline-flex; align-items: center; gap: 8px; border: 1px solid #5865F2; background: #5865F2; color: #fff; cursor: pointer; padding: 4px 12px 4px 4px; }
+.discord-pod { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #5865F2; background: #5865F2; color: #fff; cursor: pointer; padding: 3px 9px 3px 3px; font-size: 0.78rem; flex: none; }
 .discord-pod:hover { filter: brightness(1.12); }
-.discord-pod-avatar { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; display: block; flex-shrink: 0; }
-.discord-pod-avatar--fallback { display: inline-flex; align-items: center; justify-content: center; background: rgba(255,255,255,0.18); font-size: 0.8rem; }
-.discord-pod-name { font-weight: 700; max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
+.discord-pod-avatar { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; display: block; flex-shrink: 0; }
+.discord-pod-avatar--fallback { display: inline-flex; align-items: center; justify-content: center; background: rgba(255,255,255,0.18); font-size: 0.75rem; }
+.discord-pod-name { font-weight: 700; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Discord profile card on the Discord page */
 .discord-profile-pod { display: flex; align-items: center; gap: 12px; background: var(--panel-2); border: 1px solid #5865F2; padding: 10px 14px; margin-bottom: 12px; }
 .discord-profile-avatar { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; display: block; flex-shrink: 0; }
