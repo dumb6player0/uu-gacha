@@ -864,6 +864,7 @@ function renderCollection(filter) {
     if (leftBtn) leftBtn.disabled = currentPage <= 0;
     if (rightBtn) rightBtn.disabled = currentPage >= totalPages - 1;
   }
+  checkAchievements(); // silent: unlocks anything the current collection/balance now satisfies
   renderRecentPulls(); // keep the main-menu Recent Pulls list in sync
   renderSignedMenu(); // keep the Signed showcase counts in sync (claims decrement)
 }
@@ -1375,6 +1376,8 @@ function defaultGameState() {
     discordAvatar: '',
     totalPacksOpened: 0, // profile-menu stat (counts from this update on)
     playTimeMs: 0,       // profile-menu stat (accumulated session stretches)
+    unlockedAchievements: {}, // { achievementId: unlockTimestamp } — permanent once earned
+    equippedAchievements: [], // up to MAX_EQUIPPED_ACHIEVEMENTS tag ids shown on profile/leaderboard
   };
 }
 
@@ -1777,7 +1780,7 @@ async function claimInviteReward() {
 }
 
 function showView(name) {
-  const views = { main: '#main-view', admin: '#admin-page', reveal: '#reveal-page', collection: '#collection-page', profile: '#profile-page', leaderboard: '#leaderboard-page' };
+  const views = { main: '#main-view', admin: '#admin-page', reveal: '#reveal-page', collection: '#collection-page', profile: '#profile-page', leaderboard: '#leaderboard-page', achievements: '#achievements-page' };
   Object.entries(views).forEach(([k, sel]) => {
     const el = $(sel);
     if (el) el.style.display = (k === name) ? '' : 'none';
@@ -1889,6 +1892,8 @@ function renderProfileSection() {
   if (timeEl) timeEl.textContent = formatPlayTime(state.playTimeMs || 0);
   const valueEl = $('#profile-stat-value');
   if (valueEl) valueEl.textContent = accountValue().toLocaleString();
+  const achEl = $('#profile-achievements');
+  if (achEl) achEl.innerHTML = achievementTagsHtml(equippedAchievementIds());
   profileBestIndex = 0;
   renderBestPulls();
   menu.style.display = '';
@@ -1904,6 +1909,178 @@ async function openProfilePage() {
 }
 
 function closeProfilePage() {
+  showView('main');
+  history.replaceState(null, '', location.pathname + location.search);
+}
+
+/* ---------- Achievements ----------
+   Unlocks are permanent: once the progress condition is met the achievement
+   stays unlocked (with its timestamp) even if the stat later drops (e.g.
+   spending gems or selling cards). Unlocked achievements can be equipped as
+   tags (up to 3), shown on the profile page and the leaderboard row. */
+const MAX_EQUIPPED_ACHIEVEMENTS = 3;
+const ACHIEVEMENTS = [
+  { id: 'first-pack', name: 'First Steps', desc: 'Open your first pack.', target: 1, stat: s => s.packs },
+  { id: 'packs-25', name: 'Getting Hooked', desc: 'Open 25 packs.', target: 25, stat: s => s.packs },
+  { id: 'packs-100', name: 'Pack Enthusiast', desc: 'Open 100 packs.', target: 100, stat: s => s.packs },
+  { id: 'packs-500', name: 'Pack Machine', desc: 'Open 500 packs.', target: 500, stat: s => s.packs },
+  { id: 'cards-50', name: 'Starter Collection', desc: 'Own 50 cards.', target: 50, stat: s => s.cards },
+  { id: 'cards-250', name: 'Big Collection', desc: 'Own 250 cards.', target: 250, stat: s => s.cards },
+  { id: 'cards-1000', name: 'Hoarder', desc: 'Own 1,000 cards.', target: 1000, stat: s => s.cards },
+  { id: 'distinct-30', name: 'Variety', desc: 'Own 30 different cards.', target: 30, stat: s => s.distinctCards },
+  { id: 'distinct-100', name: 'Completionist', desc: 'Own 100 different cards.', target: 100, stat: s => s.distinctCards },
+  { id: 'distinct-250', name: 'Archivist', desc: 'Own 250 different cards.', target: 250, stat: s => s.distinctCards },
+  { id: 'value-1000', name: 'Rising Value', desc: 'Reach 1,000 Account Value.', target: 1000, stat: s => s.value },
+  { id: 'value-10000', name: 'Wealthy', desc: 'Reach 10,000 Account Value.', target: 10000, stat: s => s.value },
+  { id: 'value-50000', name: 'Tycoon', desc: 'Reach 50,000 Account Value.', target: 50000, stat: s => s.value },
+  { id: 'epic-pull', name: 'Epic Pull', desc: 'Pull an Epic or better card.', target: 1, stat: s => (s.bestRarityRank <= 2 ? 1 : 0) },
+  { id: 'legendary-pull', name: 'Legendary Pull', desc: 'Pull a Legendary or better card.', target: 1, stat: s => (s.bestRarityRank <= 1 ? 1 : 0) },
+  { id: 'mythic-pull', name: 'Mythic Pull', desc: 'Pull a Mythic card.', target: 1, stat: s => (s.bestRarityRank <= 0 ? 1 : 0) },
+  { id: 'foil-10', name: 'Shiny', desc: 'Own 10 Foil cards.', target: 10, stat: s => s.editionCounts.Foil || 0 },
+  { id: 'holo-5', name: 'Rainbow Shimmer', desc: 'Own 5 Holo cards.', target: 5, stat: s => s.editionCounts.Holo || 0 },
+  { id: 'golden-1', name: 'Golden Touch', desc: 'Own a Golden card.', target: 1, stat: s => s.editionCounts.Golden || 0 },
+  { id: 'signed-1', name: 'Signed, Sealed', desc: 'Own a Signed card.', target: 1, stat: s => s.editionCounts.Signed || 0 },
+  { id: 'duplicates-50', name: 'Duplicate Magnet', desc: 'Have 50 duplicate copies.', target: 50, stat: s => s.duplicates },
+  { id: 'rich-5000', name: 'Gem Hoarder', desc: 'Hold 5,000 gems at once.', target: 5000, stat: s => s.gems },
+];
+
+function achievementById(id) {
+  return ACHIEVEMENTS.find(a => a.id === id) || null;
+}
+
+function getAchievementStats() {
+  const s = {
+    packs: state.totalPacksOpened || 0,
+    cards: state.collection.length,
+    distinctCards: 0,
+    distinctVariants: 0,
+    duplicates: 0,
+    value: accountValue(),
+    gems: state.gems || 0,
+    bestRarityRank: 99,
+    editionCounts: {},
+  };
+  const names = new Set();
+  const variants = new Set();
+  for (const c of state.collection) {
+    names.add(c.name);
+    variants.add(c.name + '|' + (c.edition || ''));
+    const rank = RARITY_RANK[c.rarity] ?? 99;
+    if (rank < s.bestRarityRank) s.bestRarityRank = rank;
+    if (c.edition) s.editionCounts[c.edition] = (s.editionCounts[c.edition] || 0) + 1;
+  }
+  s.distinctCards = names.size;
+  s.distinctVariants = variants.size;
+  s.duplicates = Math.max(0, s.cards - variants.size);
+  return s;
+}
+
+function achievementProgress(ach, stats) {
+  const raw = Math.max(0, Math.floor(Number(ach.stat(stats)) || 0));
+  return {
+    current: Math.min(raw, ach.target),
+    target: ach.target,
+    pct: Math.min(100, Math.floor(raw / ach.target * 100)),
+    done: raw >= ach.target,
+  };
+}
+
+// Unlocks anything whose condition is currently met. Returns the newly
+// unlocked achievement definitions (usually empty).
+function checkAchievements() {
+  if (!state.unlockedAchievements || typeof state.unlockedAchievements !== 'object') state.unlockedAchievements = {};
+  const stats = getAchievementStats();
+  const newly = [];
+  for (const ach of ACHIEVEMENTS) {
+    if (!state.unlockedAchievements[ach.id] && achievementProgress(ach, stats).done) {
+      state.unlockedAchievements[ach.id] = Date.now();
+      newly.push(ach);
+    }
+  }
+  if (newly.length) save(); // persists + re-renders header (no re-entry into check here)
+  return newly;
+}
+
+function equippedAchievementIds() {
+  const unlocked = state.unlockedAchievements || {};
+  return (Array.isArray(state.equippedAchievements) ? state.equippedAchievements : [])
+    .filter(id => achievementById(id) && unlocked[id])
+    .slice(0, MAX_EQUIPPED_ACHIEVEMENTS);
+}
+
+function achievementTagsHtml(ids) {
+  return (Array.isArray(ids) ? ids : [])
+    .map(id => achievementById(id))
+    .filter(Boolean)
+    .map(a => `<span class="achievement-tag">${escapeHtml(a.name)}</span>`)
+    .join('');
+}
+
+function toggleEquipAchievement(id) {
+  const ach = achievementById(id);
+  if (!ach) return;
+  if (!state.unlockedAchievements || !state.unlockedAchievements[id]) return;
+  const equipped = equippedAchievementIds();
+  const at = equipped.indexOf(id);
+  if (at >= 0) {
+    equipped.splice(at, 1);
+  } else {
+    if (equipped.length >= MAX_EQUIPPED_ACHIEVEMENTS) {
+      showToast(`You can equip up to ${MAX_EQUIPPED_ACHIEVEMENTS} achievement tags. Unequip one first!`, 'warn');
+      return;
+    }
+    equipped.push(id);
+  }
+  state.equippedAchievements = equipped;
+  save();
+  renderAchievements();
+  renderProfileSection(); // refresh the tags on the profile in case it is open later
+}
+
+function renderAchievements() {
+  const list = $('#achievements-list');
+  if (!list) return;
+  checkAchievements();
+  const stats = getAchievementStats();
+  const unlocked = state.unlockedAchievements || {};
+  const equipped = equippedAchievementIds();
+  const unlockedCount = ACHIEVEMENTS.filter(a => unlocked[a.id]).length;
+  const pct = ACHIEVEMENTS.length ? Math.floor(unlockedCount / ACHIEVEMENTS.length * 100) : 0;
+  const textEl = $('#achievements-progress-text');
+  if (textEl) textEl.textContent = `${unlockedCount} / ${ACHIEVEMENTS.length} achievements (${pct}%)`;
+  const fillEl = $('#achievements-progress-fill');
+  if (fillEl) fillEl.style.width = pct + '%';
+  list.innerHTML = ACHIEVEMENTS.map(ach => {
+    const p = achievementProgress(ach, stats);
+    const isUnlocked = !!unlocked[ach.id];
+    const isEquipped = equipped.includes(ach.id);
+    const status = isUnlocked
+      ? `Unlocked ${new Date(unlocked[ach.id]).toLocaleDateString()}`
+      : `${p.current.toLocaleString()} / ${p.target.toLocaleString()} (${p.pct}%)`;
+    const btn = isUnlocked
+      ? `<button type="button" class="btn btn-outline achievement-equip-btn${isEquipped ? ' equipped' : ''}" data-ach-equip="${escapeHtml(ach.id)}">${isEquipped ? 'Equipped' : 'Equip tag'}</button>`
+      : '<span>Locked</span>';
+    return `
+      <div class="achievement-card${isUnlocked ? ' achievement-unlocked' : ''}">
+        <div class="achievement-name">${escapeHtml(ach.name)}</div>
+        <div class="achievement-desc">${escapeHtml(ach.desc)}</div>
+        <div class="achievement-progress-bar"><div class="achievement-progress-fill" style="width:${p.pct}%"></div></div>
+        <div class="achievement-meta"><span>${status}</span>${btn}</div>
+      </div>`;
+  }).join('');
+  list.querySelectorAll('[data-ach-equip]').forEach(btn => {
+    btn.addEventListener('click', () => toggleEquipAchievement(btn.dataset.achEquip));
+  });
+}
+
+function openAchievementsPage() {
+  showView('achievements');
+  history.replaceState(null, '', location.pathname + location.search + '#achievements');
+  window.scrollTo(0, 0);
+  renderAchievements();
+}
+
+function closeAchievementsPage() {
   showView('main');
   history.replaceState(null, '', location.pathname + location.search);
 }
@@ -1932,6 +2109,7 @@ async function submitLeaderboardStats() {
         rolls: state.totalPacksOpened || 0,
         timeMs: state.playTimeMs || 0,
         best,
+        achievements: equippedAchievementIds(),
       }),
     });
     return r.ok;
@@ -1972,12 +2150,15 @@ async function renderLeaderboard() {
       <div class="leaderboard-best-name">${escapeHtml(e.best.name)}</div>
       <div class="leaderboard-best-sub">${escapeHtml(e.best.rarity)}${e.best.edition ? ' · ' + escapeHtml(e.best.edition) : ''}</div>`
       : '<div class="leaderboard-best-none">No pulls yet</div>';
+    const tagsRaw = achievementTagsHtml(e.achievements);
+    const tagsHtml = tagsRaw ? `<div class="leaderboard-tags">${tagsRaw}</div>` : '';
     return `
     <div class="leaderboard-row${e.id === myId ? ' leaderboard-me' : ''}">
       <div class="leaderboard-rank${rank <= 3 ? ' leaderboard-rank-' + rank : ''}">${medal}</div>
       ${avatarHtml}
       <div class="leaderboard-main">
         <div class="leaderboard-name">@${escapeHtml(e.username)}${e.id === myId ? ' <span class="leaderboard-you">(you)</span>' : ''}</div>
+        ${tagsHtml}
         <div class="leaderboard-stats">
           <span>Account Value <strong>${Number(e.value || 0).toLocaleString()}</strong></span>
           <span><strong>${Number(e.rolls || 0).toLocaleString()}</strong> rolls</span>
@@ -2897,9 +3078,15 @@ function addDrawnToCollection(drawn) {
 }
 
 function collectCards(drawn) {
-  const added = addDrawnToCollection(drawn);
+  const unlockedBefore = Object.keys(state.unlockedAchievements || {}).length;
+  const added = addDrawnToCollection(drawn); // its renderCollection() also runs checkAchievements()
   if (!added) return; // nothing to collect
-  showToast(`Added ${added} cards to your collection!`, 'success');
+  const unlockedAfter = Object.keys(state.unlockedAchievements || {}).length;
+  if (unlockedAfter > unlockedBefore) {
+    showToast('Achievement unlocked! Open the Achievements page to equip your new tag.', 'success');
+  } else {
+    showToast(`Added ${added} cards to your collection!`, 'success');
+  }
   closeReveal(); // return to the main menu; reveal section is hidden
 }
 
@@ -2991,6 +3178,9 @@ function init() {
   $('#collection-back-btn').addEventListener('click', closeCollection);
   $('#leaderboard-btn').addEventListener('click', openLeaderboard);
   $('#leaderboard-back-btn').addEventListener('click', closeLeaderboard);
+  $('#achievements-btn').addEventListener('click', openAchievementsPage);
+  $('#achievements-back-btn').addEventListener('click', closeAchievementsPage);
+  $('#trading-btn').addEventListener('click', () => showToast('Trading is coming soon!', 'info'));
 
   // Discord linking (the only account feature — no local multi-accounts).
   // Logged in -> header pod opens the profile page; logged out -> Discord page.
@@ -3191,6 +3381,7 @@ function init() {
     showToast('Discord sign-in failed — check the server window (PowerShell) for the [discord] error line, then try again.', 'warn');
     history.replaceState(null, '', location.pathname + '#accounts');
   }
+  else if (location.hash === '#achievements') openAchievementsPage();
   else if (location.hash === '#leaderboard') openLeaderboard();
   else if (location.hash === '#profile') openProfilePage();
   else if (location.hash === '#collection') openCollection();

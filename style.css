@@ -986,6 +986,49 @@ body.reveal-active #reveal-page { padding-top: 28px; }
 .leaderboard-best-sub { font-size: 0.62rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
 .leaderboard-best-none { color: var(--muted); font-size: 0.8rem; }
 
+/* Achievements page + equipped tags (profile / leaderboard) */
+.equipped-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.achievement-tag {
+  background: var(--panel-2);
+  border: 1px solid #f59e0b;
+  color: #fbbf24;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  white-space: nowrap;
+}
+.leaderboard-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+.leaderboard-tags .achievement-tag { font-size: 0.65rem; padding: 2px 6px; }
+.achievements-dialog { width: min(920px, 96vw); }
+#achievements-back-btn { margin-bottom: 18px; }
+.achievements-content {
+  background: var(--panel-2);
+  border: 1px solid #404040;
+  box-shadow: var(--shadow);
+  padding: 20px 22px;
+}
+.achievements-content h2 { margin-bottom: 8px; }
+.achievements-summary { margin: 4px 0 16px; }
+.achievements-progress-text { font-weight: 800; margin-bottom: 8px; font-variant-numeric: tabular-nums; }
+.achievements-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.achievement-card {
+  background: var(--panel);
+  border: 1px solid #404040;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.achievement-card.achievement-unlocked { border-color: #f59e0b; }
+.achievement-name { font-weight: 800; }
+.achievement-desc { color: var(--muted); font-size: 0.85rem; flex: 1; }
+.achievement-progress-bar { height: 10px; background: var(--panel-2); border: 1px solid #404040; }
+.achievement-progress-fill { height: 100%; background: #737373; width: 0; }
+.achievement-unlocked .achievement-progress-fill { background: #f59e0b; }
+.achievement-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.achievement-equip-btn { padding: 6px 12px; font-size: 0.8rem; }
+.achievement-equip-btn.equipped { background: #f59e0b; border-color: #f59e0b; color: #171717; }
+
 /* Profile page (its own landscape page) */
 .profile-dialog { width: min(1020px, 96vw); }
 #profile-back-btn { margin-bottom: 18px; }
