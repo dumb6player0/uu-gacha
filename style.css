@@ -974,17 +974,16 @@ body.reveal-active #reveal-page { padding-top: 28px; }
 .leaderboard-you { color: #7dd3fc; font-size: 0.8rem; font-weight: 700; }
 .leaderboard-stats { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--muted); font-size: 0.88rem; margin-top: 3px; font-variant-numeric: tabular-nums; }
 .leaderboard-stats strong { color: var(--text); }
-.leaderboard-best { text-align: center; flex: none; width: 168px; }
-/* Same width as a rolled card (150px). Height fits the artwork instead of
-   the collection card's 3/4 aspect ratio, since this mini card only shows
-   the art circle + edition badge (the name sits below it, outside). */
-.leaderboard-best .leaderboard-best-card { width: 150px; margin: 0 auto; aspect-ratio: auto; padding: 12px 10px; }
-/* The artwork circle is a fixed 100px on normal cards — size it explicitly
-   here so it can never be bigger than this card. */
-.leaderboard-best .leaderboard-best-card .card-art { width: 100px; height: 100px; margin: 4px; }
+.leaderboard-best { text-align: center; flex: none; width: 80px; }
+/* Original mini-card size and 3/4 ratio (from .collection-card). Only the
+   artwork inside is shrunk to fit: the normal 100px art circle overflowed
+   this 64px-wide card, so it is scaled down proportionally (still 1:1). */
+.leaderboard-best .leaderboard-best-card { width: 64px; margin: 0 auto; }
+.leaderboard-best .leaderboard-best-card .card-art { width: 38px; height: 38px; margin: 6px 2px 4px; border-width: 2px; font-size: 1.2rem; }
+.leaderboard-best-card .card-art svg { width: 20px; height: 20px; }
 .leaderboard-best-card .card-img { width: 100%; height: 100%; max-width: 100%; max-height: 100%; margin: 0; }
-.leaderboard-best-name { font-size: 0.85rem; font-weight: 800; margin-top: 6px; line-height: 1.15; }
-.leaderboard-best-sub { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+.leaderboard-best-name { font-size: 0.72rem; font-weight: 800; margin-top: 5px; line-height: 1.15; }
+.leaderboard-best-sub { font-size: 0.62rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
 .leaderboard-best-none { color: var(--muted); font-size: 0.8rem; }
 
 /* Profile page (its own landscape page) */
@@ -1065,9 +1064,6 @@ body.reveal-active #reveal-page { padding-top: 28px; }
 @media (max-width: 640px) {
   .signed-showcase-item { width: 130px; }
   #profile-best-card .profile-best-card { width: 130px; }
-  .leaderboard-best { width: 122px; }
-  .leaderboard-best .leaderboard-best-card { width: 110px; padding: 10px 8px; }
-  .leaderboard-best .leaderboard-best-card .card-art { width: 76px; height: 76px; margin: 2px; }
 }
 .collection-progress-text {
   color: var(--accent);
