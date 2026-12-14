@@ -2952,6 +2952,51 @@ function drawCardsForPack(pack) {
   return drawn;
 }
 
+/* ---------- Interrupted-open recovery + freeze safeguard ----------
+   Drawn cards are saved to localStorage the moment they're dealt. If the
+   player refreshes (or the tab closes) while on the reveal page, the saved
+   cards are auto-collected on the next load instead of being lost. The save
+   is cleared as soon as the cards are collected or sold.
+   Freeze safeguard: rendering hundreds/thousands of 3D flip cards can lock
+   up the page, so if one open draws more than FREEZE_CARD_LIMIT cards, only
+   the best FREEZE_KEEP_BEST_CARDS are kept (auto-collected, no reveal page)
+   and the rest are discarded. */
+const PENDING_DRAWN_KEY = 'gacha_pending_drawn_v1';
+const FREEZE_CARD_LIMIT = 250;
+const FREEZE_KEEP_BEST_CARDS = 100;
+
+function savePendingDrawnCards(cards) {
+  try { localStorage.setItem(PENDING_DRAWN_KEY, JSON.stringify(cards)); } catch (e) { /* storage full/unavailable: recovery just won't apply */ }
+}
+
+function clearPendingDrawnCards() {
+  try { localStorage.removeItem(PENDING_DRAWN_KEY); } catch (e) { /* nothing to clear */ }
+}
+
+function loadPendingDrawnCards() {
+  try {
+    const raw = localStorage.getItem(PENDING_DRAWN_KEY);
+    if (!raw) return [];
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? arr.filter(c => c && typeof c.name === 'string' && typeof c.rarity === 'string') : [];
+  } catch (e) { return []; }
+}
+
+function recoverPendingDrawnCards() {
+  const saved = loadPendingDrawnCards();
+  if (!saved.length) return;
+  const added = addDrawnToCollection(saved); // also clears the saved pending cards
+  if (added) showToast(`Refreshed mid-open — automatically collected ${added} card${added === 1 ? '' : 's'} into your collection!`, 'success');
+}
+
+function compareCardQuality(a, b) {
+  const rarityDiff = (RARITY_RANK[a.rarity] ?? 99) - (RARITY_RANK[b.rarity] ?? 99);
+  if (rarityDiff) return rarityDiff;
+  const editionDiff = (EDITION_RANK[a.edition] ?? 5) - (EDITION_RANK[b.edition] ?? 5);
+  if (editionDiff) return editionDiff;
+  return sellValue(b) - sellValue(a);
+}
+
 async function openPacks(packCount, free = false) {
   lastPackCount = packCount;
   const pack = packs[state.currentPackIndex];
@@ -2995,6 +3040,20 @@ async function openPacks(packCount, free = false) {
     drawn.sort((a, b) => (RARITY_RANK[a.rarity] ?? 99) - (RARITY_RANK[b.rarity] ?? 99));
   }
 
+  // Freeze safeguard: too many cards for one reveal page. Keep only the best
+  // FREEZE_KEEP_BEST_CARDS (rarity, then edition, then sell value); the rest
+  // are discarded. Handled after the Signed claims below (auto-collected).
+  let freezeDiscarded = 0;
+  if (drawn.length > FREEZE_CARD_LIMIT) {
+    drawn.sort(compareCardQuality);
+    freezeDiscarded = drawn.length - FREEZE_KEEP_BEST_CARDS;
+    drawn.length = FREEZE_KEEP_BEST_CARDS;
+  }
+
+  // Save the drawn cards right away so a refresh mid-open can recover them
+  // (saved again after Signed claims below, in case any editions changed).
+  savePendingDrawnCards(drawn);
+
   // Hide the previous reveal's buttons right away: while Signed claims below
   // are in flight, the old page must not be clickable (no double-opens and
   // no accidentally collecting the previous cards).
@@ -3017,6 +3076,18 @@ async function openPacks(packCount, free = false) {
     }
   }
 
+  if (freezeDiscarded > 0) {
+    // Oversized open: skip the reveal page entirely (it would freeze) and
+    // auto-collect the best cards that were kept. The rest are discarded.
+    const added = addDrawnToCollection(drawn); // also clears the saved pending cards
+    pendingCards = [];
+    totalCards = 0;
+    revealedCount = 0;
+    showToast(`That bulk open was too large to display — automatically collected your ${added} best card${added === 1 ? '' : 's'} and discarded ${freezeDiscarded} other${freezeDiscarded === 1 ? '' : 's'}.`, 'warn');
+    closeReveal();
+    return;
+  }
+
   // Go to the pack-opening page (its own view, like Accounts/Admin)
   showView('reveal');
   finishPackIntro(); // cancel any intro still running from the previous open
@@ -3029,6 +3100,7 @@ async function openPacks(packCount, free = false) {
   // Render all cards face-down (hidden for now — the pack intro flies them
   // out into their slots); player clicks each to reveal
   pendingCards = drawn;
+  savePendingDrawnCards(drawn); // refresh recovery (post Signed-claim editions)
   totalCards = drawn.length;
   revealedCount = 0;
   $('#reveal-title').textContent = `Click each card to reveal (0/${totalCards})`;
@@ -3247,6 +3319,7 @@ function addDrawnToCollection(drawn) {
   const owned = drawn.map(c => ({ ...c, pulledAt: c.pulledAt || ts }));
   state.collection.push(...owned);
   save();
+  clearPendingDrawnCards(); // collected — no longer needs refresh recovery
   renderCollection();
   return owned.length;
 }
@@ -3277,6 +3350,7 @@ function sellAllDrawnCards() {
     state.totalCardsSold = (state.totalCardsSold || 0) + count;
     state.totalGemsFromSelling = (state.totalGemsFromSelling || 0) + total;
     save(); // persists + re-renders header (gems / pack buttons)
+    clearPendingDrawnCards(); // sold — no longer needs refresh recovery
     pendingCards = [];
     totalCards = 0;
     revealedCount = 0;
@@ -3307,6 +3381,7 @@ function init() {
   regenerateGems();
   renderHeader();
   renderCollection();
+  recoverPendingDrawnCards(); // auto-collect cards left by a refresh/closed tab mid-open
 
   // Single pack
   $('#pull-btn').addEventListener('click', () => openPacks(1));
