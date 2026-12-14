@@ -1385,6 +1385,9 @@ function defaultGameState() {
     packsOpenedById: {}, // { packId: count } — per-pack open counters (achievements)
     totalCardsSold: 0, // cards sold by the player (achievements)
     totalGemsFromSelling: 0, // lifetime gems earned from selling (achievements)
+    totalInvitesRewarded: 0, // invite rewards claimed (500 gems each) (achievements)
+    leaderboardJoined: false, // stats successfully submitted to the global board (achievements)
+    bestLeaderboardRank: 0, // best (smallest) rank ever seen on the global board; 0 = unranked (achievements)
   };
 }
 
@@ -1591,6 +1594,7 @@ async function loadFriends(force) {
     const r = await fetch(`${DISCORD_API_BASE}/api/discord/friends`, { credentials: 'include' });
     discordFriends = r.ok ? (await r.json()).friends || [] : null;
   } catch (e) { discordFriends = null; }
+  if (Array.isArray(discordFriends) && typeof checkAchievements === 'function') checkAchievements(); // friend-count achievements
   renderFriends();
 }
 
@@ -1780,8 +1784,10 @@ async function claimInviteReward() {
   updateInviteButton();
   if (amount > 0) {
     state.gems += amount;
+    state.totalInvitesRewarded = (state.totalInvitesRewarded || 0) + Math.max(1, Math.round(amount / 500));
     save();
     updateRegenTimer();
+    if (typeof checkAchievements === 'function') checkAchievements(); // invite achievements
     showToast(`Invite reward claimed: +${amount} {gem}!`, 'success');
   } else {
     showToast('No invite gems waiting right now.', 'info');
@@ -1974,6 +1980,23 @@ const ACHIEVEMENTS = [
   { id: 'rich-5000', name: 'Gem Hoarder', desc: 'Hold 5,000 gems at once.', tier: 'Epic', target: 5000, stat: s => s.gems },
   { id: 'play-1h', name: 'Time Spent', desc: 'Play for 1 hour.', tier: 'Uncommon', target: 60, stat: s => s.playMinutes },
   { id: 'play-10h', name: 'Dedicated', desc: 'Play for 10 hours.', tier: 'Epic', target: 600, stat: s => s.playMinutes },
+  { id: 'value-100', name: 'First Points', desc: 'Reach 100 Account Value.', tier: 'Common', target: 100, stat: s => s.value },
+  { id: 'value-500', name: 'Getting Started', desc: 'Reach 500 Account Value.', tier: 'Common', target: 500, stat: s => s.value },
+  { id: 'value-25000', name: 'Prosperous', desc: 'Reach 25,000 Account Value.', tier: 'Rare', target: 25000, stat: s => s.value },
+  { id: 'value-100000', name: 'Untouchable', desc: 'Reach 100,000 Account Value.', tier: 'Mythic', target: 100000, stat: s => s.value },
+  { id: 'rich-2500', name: 'Well Off', desc: 'Hold 2,500 gems at once.', tier: 'Rare', target: 2500, stat: s => s.gems },
+  { id: 'rich-10000', name: 'Vault Keeper', desc: 'Hold 10,000 gems at once.', tier: 'Legendary', target: 10000, stat: s => s.gems },
+  { id: 'play-15m', name: 'Warming Up', desc: 'Play for 15 minutes.', tier: 'Common', target: 15, stat: s => s.playMinutes },
+  { id: 'play-24h', name: 'No Life', desc: 'Play for 24 hours.', tier: 'Legendary', target: 1440, stat: s => s.playMinutes },
+  { id: 'friend-1', name: 'Making Friends', desc: 'Add your first friend.', tier: 'Common', target: 1, stat: s => s.friends },
+  { id: 'friend-5', name: 'Social', desc: 'Add 5 friends.', tier: 'Uncommon', target: 5, stat: s => s.friends },
+  { id: 'friend-10', name: 'Popular', desc: 'Add 10 friends.', tier: 'Rare', target: 10, stat: s => s.friends },
+  { id: 'invite-1', name: 'Recruiter', desc: 'Claim an invite reward.', tier: 'Uncommon', target: 1, stat: s => s.invites },
+  { id: 'invite-5', name: 'Influencer', desc: 'Claim 5 invite rewards.', tier: 'Epic', target: 5, stat: s => s.invites },
+  { id: 'board-join', name: 'On the Board', desc: 'Join the global leaderboard.', tier: 'Common', target: 1, stat: s => s.boardJoined },
+  { id: 'board-top10', name: 'Top Ten', desc: 'Reach the top 10 on the global leaderboard.', tier: 'Rare', target: 1, stat: s => (s.boardRank && s.boardRank <= 10) ? 1 : 0 },
+  { id: 'board-top3', name: 'Podium Finisher', desc: 'Reach the top 3 on the global leaderboard.', tier: 'Epic', target: 1, stat: s => (s.boardRank && s.boardRank <= 3) ? 1 : 0 },
+  { id: 'board-champion', name: 'Champion', desc: 'Reach #1 on the global leaderboard.', tier: 'Legendary', target: 1, stat: s => (s.boardRank === 1) ? 1 : 0 },
 ];
 
 function achievementById(id) {
@@ -2004,6 +2027,10 @@ function getAchievementStats() {
     sellEarnings: state.totalGemsFromSelling || 0,
     playMinutes: Math.floor((state.playTimeMs || 0) / 60000),
     poolPct: 0,
+    friends: (typeof discordFriends !== 'undefined' && Array.isArray(discordFriends)) ? discordFriends.length : 0,
+    invites: state.totalInvitesRewarded || 0,
+    boardRank: state.bestLeaderboardRank || 0,
+    boardJoined: (state.bestLeaderboardRank > 0 || state.leaderboardJoined) ? 1 : 0,
   };
   const names = new Set();
   const variants = new Set();
@@ -2176,6 +2203,11 @@ async function submitLeaderboardStats() {
         achievements: equippedAchievementIds(),
       }),
     });
+    if (r.ok && !state.leaderboardJoined) {
+      state.leaderboardJoined = true;
+      save();
+      if (typeof checkAchievements === 'function') checkAchievements(); // board-join achievement
+    }
     return r.ok;
   } catch (e) { return false; }
 }
@@ -2197,6 +2229,16 @@ async function renderLeaderboard() {
     return;
   }
   const myId = discordOAuthUser ? discordOAuthUser.id : '';
+  if (myId) {
+    const myIndex = entries.findIndex(e => e.id === myId);
+    const myRank = myIndex + 1; // 0 when not found
+    if (myRank > 0 && (!state.bestLeaderboardRank || myRank < state.bestLeaderboardRank)) {
+      state.bestLeaderboardRank = myRank;
+      state.leaderboardJoined = true;
+      save();
+    }
+    if (typeof checkAchievements === 'function') checkAchievements(); // board rank achievements (join/top 10/top 3/#1)
+  }
   list.innerHTML = entries.map((e, i) => {
     const rank = i + 1;
     const medal = `#${rank}`;
