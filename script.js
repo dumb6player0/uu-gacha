@@ -1084,6 +1084,8 @@ function sellCardFromDetail() {
   const value = sellValue(card);
   state.collection.splice(idx, 1);
   state.gems += value;
+  state.totalCardsSold = (state.totalCardsSold || 0) + 1;
+  state.totalGemsFromSelling = (state.totalGemsFromSelling || 0) + value;
   save(); // persists + re-renders header (gems / pack buttons)
   renderCollection(activeFilter);
   showToast(`Sold ${card.name}${card.edition ? ' (' + card.edition + ')' : ''} for +${value} {gem}`, 'success');
@@ -1153,6 +1155,8 @@ function confirmSellAllDuplicates() {
   $('#sell-confirm-modal').style.display = 'none';
   state.collection = kept;
   state.gems += total;
+  state.totalCardsSold = (state.totalCardsSold || 0) + soldCount;
+  state.totalGemsFromSelling = (state.totalGemsFromSelling || 0) + total;
   save(); // persists + re-renders header (gems / pack buttons)
   renderCollection(activeFilter);
   showToast(`Sold ${soldCount} duplicate${soldCount === 1 ? '' : 's'} for +${total} {gem}`, 'success');
@@ -1377,7 +1381,10 @@ function defaultGameState() {
     totalPacksOpened: 0, // profile-menu stat (counts from this update on)
     playTimeMs: 0,       // profile-menu stat (accumulated session stretches)
     unlockedAchievements: {}, // { achievementId: unlockTimestamp } — permanent once earned
-    equippedAchievements: [], // up to MAX_EQUIPPED_ACHIEVEMENTS tag ids shown on profile/leaderboard
+    equippedAchievements: [], // 1 tag id shown on profile/leaderboard (MAX_EQUIPPED_ACHIEVEMENTS)
+    packsOpenedById: {}, // { packId: count } — per-pack open counters (achievements)
+    totalCardsSold: 0, // cards sold by the player (achievements)
+    totalGemsFromSelling: 0, // lifetime gems earned from selling (achievements)
   };
 }
 
@@ -1916,41 +1923,69 @@ function closeProfilePage() {
 /* ---------- Achievements ----------
    Unlocks are permanent: once the progress condition is met the achievement
    stays unlocked (with its timestamp) even if the stat later drops (e.g.
-   spending gems or selling cards). Unlocked achievements can be equipped as
-   tags (up to 3), shown on the profile page and the leaderboard row. */
-const MAX_EQUIPPED_ACHIEVEMENTS = 3;
+   spending gems or selling cards). One unlocked achievement can be equipped
+   as a tag at a time (equipping another replaces it), shown on the profile
+   page and the leaderboard row. Harder achievements carry a rarity tier
+   (Common..Mythic) shown in that rarity's color. */
+const MAX_EQUIPPED_ACHIEVEMENTS = 1;
 const ACHIEVEMENTS = [
-  { id: 'first-pack', name: 'First Steps', desc: 'Open your first pack.', target: 1, stat: s => s.packs },
-  { id: 'packs-25', name: 'Getting Hooked', desc: 'Open 25 packs.', target: 25, stat: s => s.packs },
-  { id: 'packs-100', name: 'Pack Enthusiast', desc: 'Open 100 packs.', target: 100, stat: s => s.packs },
-  { id: 'packs-500', name: 'Pack Machine', desc: 'Open 500 packs.', target: 500, stat: s => s.packs },
-  { id: 'cards-50', name: 'Starter Collection', desc: 'Own 50 cards.', target: 50, stat: s => s.cards },
-  { id: 'cards-250', name: 'Big Collection', desc: 'Own 250 cards.', target: 250, stat: s => s.cards },
-  { id: 'cards-1000', name: 'Hoarder', desc: 'Own 1,000 cards.', target: 1000, stat: s => s.cards },
-  { id: 'distinct-30', name: 'Variety', desc: 'Own 30 different cards.', target: 30, stat: s => s.distinctCards },
-  { id: 'distinct-100', name: 'Completionist', desc: 'Own 100 different cards.', target: 100, stat: s => s.distinctCards },
-  { id: 'distinct-250', name: 'Archivist', desc: 'Own 250 different cards.', target: 250, stat: s => s.distinctCards },
-  { id: 'value-1000', name: 'Rising Value', desc: 'Reach 1,000 Account Value.', target: 1000, stat: s => s.value },
-  { id: 'value-10000', name: 'Wealthy', desc: 'Reach 10,000 Account Value.', target: 10000, stat: s => s.value },
-  { id: 'value-50000', name: 'Tycoon', desc: 'Reach 50,000 Account Value.', target: 50000, stat: s => s.value },
-  { id: 'epic-pull', name: 'Epic Pull', desc: 'Pull an Epic or better card.', target: 1, stat: s => (s.bestRarityRank <= 2 ? 1 : 0) },
-  { id: 'legendary-pull', name: 'Legendary Pull', desc: 'Pull a Legendary or better card.', target: 1, stat: s => (s.bestRarityRank <= 1 ? 1 : 0) },
-  { id: 'mythic-pull', name: 'Mythic Pull', desc: 'Pull a Mythic card.', target: 1, stat: s => (s.bestRarityRank <= 0 ? 1 : 0) },
-  { id: 'foil-10', name: 'Shiny', desc: 'Own 10 Foil cards.', target: 10, stat: s => s.editionCounts.Foil || 0 },
-  { id: 'holo-5', name: 'Rainbow Shimmer', desc: 'Own 5 Holo cards.', target: 5, stat: s => s.editionCounts.Holo || 0 },
-  { id: 'golden-1', name: 'Golden Touch', desc: 'Own a Golden card.', target: 1, stat: s => s.editionCounts.Golden || 0 },
-  { id: 'signed-1', name: 'Signed, Sealed', desc: 'Own a Signed card.', target: 1, stat: s => s.editionCounts.Signed || 0 },
-  { id: 'duplicates-50', name: 'Duplicate Magnet', desc: 'Have 50 duplicate copies.', target: 50, stat: s => s.duplicates },
-  { id: 'rich-5000', name: 'Gem Hoarder', desc: 'Hold 5,000 gems at once.', target: 5000, stat: s => s.gems },
+  { id: 'first-pack', name: 'First Steps', desc: 'Open your first pack.', tier: 'Common', target: 1, stat: s => s.packs },
+  { id: 'packs-25', name: 'Getting Hooked', desc: 'Open 25 packs.', tier: 'Uncommon', target: 25, stat: s => s.packs },
+  { id: 'packs-100', name: 'Pack Enthusiast', desc: 'Open 100 packs.', tier: 'Rare', target: 100, stat: s => s.packs },
+  { id: 'packs-500', name: 'Pack Machine', desc: 'Open 500 packs.', tier: 'Epic', target: 500, stat: s => s.packs },
+  { id: 'basic-50', name: 'Basic Route', desc: 'Open 50 Basic Packs.', tier: 'Uncommon', target: 50, stat: s => s.packsById.basic || 0 },
+  { id: 'boosted1-25', name: 'Boosted Up', desc: 'Open 25 Boosted Pack I.', tier: 'Rare', target: 25, stat: s => s.packsById.silver || 0 },
+  { id: 'boosted2-10', name: 'Double Boosted', desc: 'Open 10 Boosted Pack II.', tier: 'Epic', target: 10, stat: s => s.packsById.gold || 0 },
+  { id: 'daily-7', name: 'Daily Devotion', desc: 'Claim the Daily Pack 7 times.', tier: 'Rare', target: 7, stat: s => s.packsById.daily || 0 },
+  { id: 'cards-50', name: 'Starter Collection', desc: 'Own 50 cards.', tier: 'Common', target: 50, stat: s => s.cards },
+  { id: 'cards-250', name: 'Big Collection', desc: 'Own 250 cards.', tier: 'Uncommon', target: 250, stat: s => s.cards },
+  { id: 'cards-1000', name: 'Hoarder', desc: 'Own 1,000 cards.', tier: 'Rare', target: 1000, stat: s => s.cards },
+  { id: 'distinct-30', name: 'Variety', desc: 'Own 30 different cards.', tier: 'Uncommon', target: 30, stat: s => s.distinctCards },
+  { id: 'distinct-100', name: 'Completionist', desc: 'Own 100 different cards.', tier: 'Rare', target: 100, stat: s => s.distinctCards },
+  { id: 'distinct-250', name: 'Archivist', desc: 'Own 250 different cards.', tier: 'Epic', target: 250, stat: s => s.distinctCards },
+  { id: 'distinct-common-25', name: 'Common Ground', desc: 'Own 25 different Common cards.', tier: 'Uncommon', target: 25, stat: s => s.distinctByRarity.Common || 0 },
+  { id: 'distinct-rare-10', name: 'Rare Collection', desc: 'Own 10 different Rare cards.', tier: 'Rare', target: 10, stat: s => s.distinctByRarity.Rare || 0 },
+  { id: 'distinct-epic-5', name: 'Epic Vault', desc: 'Own 5 different Epic cards.', tier: 'Epic', target: 5, stat: s => s.distinctByRarity.Epic || 0 },
+  { id: 'distinct-legendary-3', name: 'Legendary Shelf', desc: 'Own 3 different Legendary cards.', tier: 'Legendary', target: 3, stat: s => s.distinctByRarity.Legendary || 0 },
+  { id: 'rareplus-100', name: 'Above Rare', desc: 'Own 100 Rare-or-better cards.', tier: 'Epic', target: 100, stat: s => s.rarePlusCopies },
+  { id: 'pool-50pct', name: 'Halfway There', desc: 'Own 50% of all cards in the pool.', tier: 'Epic', target: 50, stat: s => s.poolPct },
+  { id: 'pool-90pct', name: 'Almost Complete', desc: 'Own 90% of all cards in the pool.', tier: 'Legendary', target: 90, stat: s => s.poolPct },
+  { id: 'value-1000', name: 'Rising Value', desc: 'Reach 1,000 Account Value.', tier: 'Common', target: 1000, stat: s => s.value },
+  { id: 'value-10000', name: 'Wealthy', desc: 'Reach 10,000 Account Value.', tier: 'Uncommon', target: 10000, stat: s => s.value },
+  { id: 'value-50000', name: 'Tycoon', desc: 'Reach 50,000 Account Value.', tier: 'Legendary', target: 50000, stat: s => s.value },
+  { id: 'epic-pull', name: 'Epic Pull', desc: 'Pull an Epic or better card.', tier: 'Rare', target: 1, stat: s => (s.bestRarityRank <= 2 ? 1 : 0) },
+  { id: 'legendary-pull', name: 'Legendary Pull', desc: 'Pull a Legendary or better card.', tier: 'Epic', target: 1, stat: s => (s.bestRarityRank <= 1 ? 1 : 0) },
+  { id: 'mythic-pull', name: 'Mythic Pull', desc: 'Pull a Mythic card.', tier: 'Legendary', target: 1, stat: s => (s.bestRarityRank <= 0 ? 1 : 0) },
+  { id: 'foil-10', name: 'Shiny', desc: 'Own 10 Foil cards.', tier: 'Uncommon', target: 10, stat: s => s.editionCounts.Foil || 0 },
+  { id: 'foil-distinct-5', name: 'Different Shines', desc: 'Own 5 different Foil cards.', tier: 'Rare', target: 5, stat: s => s.distinctByEdition.Foil || 0 },
+  { id: 'fullart-1', name: 'Art Enthusiast', desc: 'Own a FullArt card.', tier: 'Rare', target: 1, stat: s => s.editionCounts.FullArt || 0 },
+  { id: 'fullart-5', name: 'Art Appreciator', desc: 'Own 5 FullArt cards.', tier: 'Epic', target: 5, stat: s => s.editionCounts.FullArt || 0 },
+  { id: 'holo-5', name: 'Rainbow Shimmer', desc: 'Own 5 Holo cards.', tier: 'Rare', target: 5, stat: s => s.editionCounts.Holo || 0 },
+  { id: 'golden-1', name: 'Golden Touch', desc: 'Own a Golden card.', tier: 'Epic', target: 1, stat: s => s.editionCounts.Golden || 0 },
+  { id: 'signed-1', name: 'Signed, Sealed', desc: 'Own a Signed card.', tier: 'Mythic', target: 1, stat: s => s.editionCounts.Signed || 0 },
+  { id: 'duplicates-50', name: 'Duplicate Magnet', desc: 'Have 50 duplicate copies.', tier: 'Uncommon', target: 50, stat: s => s.duplicates },
+  { id: 'maxcopies-10', name: 'Superfan', desc: 'Own 10 copies of the same card.', tier: 'Rare', target: 10, stat: s => s.maxCopies },
+  { id: 'sell-1', name: 'First Sale', desc: 'Sell a card.', tier: 'Common', target: 1, stat: s => s.sold },
+  { id: 'sell-100', name: 'Vendor', desc: 'Sell 100 cards.', tier: 'Rare', target: 100, stat: s => s.sold },
+  { id: 'sell-earnings-10000', name: 'Merchant', desc: 'Earn 10,000 gems from selling cards.', tier: 'Epic', target: 10000, stat: s => s.sellEarnings },
+  { id: 'rich-1000', name: 'Saver', desc: 'Hold 1,000 gems at once.', tier: 'Common', target: 1000, stat: s => s.gems },
+  { id: 'rich-5000', name: 'Gem Hoarder', desc: 'Hold 5,000 gems at once.', tier: 'Epic', target: 5000, stat: s => s.gems },
+  { id: 'play-1h', name: 'Time Spent', desc: 'Play for 1 hour.', tier: 'Uncommon', target: 60, stat: s => s.playMinutes },
+  { id: 'play-10h', name: 'Dedicated', desc: 'Play for 10 hours.', tier: 'Epic', target: 600, stat: s => s.playMinutes },
 ];
 
 function achievementById(id) {
   return ACHIEVEMENTS.find(a => a.id === id) || null;
 }
 
+function achievementTierColor(ach) {
+  return (ach && RARITIES[ach.tier]) ? RARITIES[ach.tier].color : RARITIES.Common.color;
+}
+
 function getAchievementStats() {
   const s = {
     packs: state.totalPacksOpened || 0,
+    packsById: state.packsOpenedById || {},
     cards: state.collection.length,
     distinctCards: 0,
     distinctVariants: 0,
@@ -1959,19 +1994,42 @@ function getAchievementStats() {
     gems: state.gems || 0,
     bestRarityRank: 99,
     editionCounts: {},
+    distinctByRarity: {},
+    distinctByEdition: {},
+    rarePlusCopies: 0,
+    maxCopies: 0,
+    sold: state.totalCardsSold || 0,
+    sellEarnings: state.totalGemsFromSelling || 0,
+    playMinutes: Math.floor((state.playTimeMs || 0) / 60000),
+    poolPct: 0,
   };
   const names = new Set();
   const variants = new Set();
+  const rarityNames = {}; // rarity -> Set of card names
+  const editionNames = {}; // edition -> Set of card names
+  const variantCounts = new Map(); // name|edition -> copies
   for (const c of state.collection) {
     names.add(c.name);
-    variants.add(c.name + '|' + (c.edition || ''));
+    const variantKey = c.name + '|' + (c.edition || '');
+    variants.add(variantKey);
+    variantCounts.set(variantKey, (variantCounts.get(variantKey) || 0) + 1);
     const rank = RARITY_RANK[c.rarity] ?? 99;
     if (rank < s.bestRarityRank) s.bestRarityRank = rank;
-    if (c.edition) s.editionCounts[c.edition] = (s.editionCounts[c.edition] || 0) + 1;
+    if (rank <= 3) s.rarePlusCopies++;
+    (rarityNames[c.rarity] = rarityNames[c.rarity] || new Set()).add(c.name);
+    if (c.edition) {
+      s.editionCounts[c.edition] = (s.editionCounts[c.edition] || 0) + 1;
+      (editionNames[c.edition] = editionNames[c.edition] || new Set()).add(c.name);
+    }
   }
   s.distinctCards = names.size;
   s.distinctVariants = variants.size;
   s.duplicates = Math.max(0, s.cards - variants.size);
+  for (const [r, set] of Object.entries(rarityNames)) s.distinctByRarity[r] = set.size;
+  for (const [e, set] of Object.entries(editionNames)) s.distinctByEdition[e] = set.size;
+  for (const n of variantCounts.values()) if (n > s.maxCopies) s.maxCopies = n;
+  const totalPool = (typeof activePool === 'function' && activePool().length) || CARD_DB.length;
+  s.poolPct = totalPool ? Math.floor(s.distinctCards / totalPool * 100) : 0;
   return s;
 }
 
@@ -1988,6 +2046,7 @@ function achievementProgress(ach, stats) {
 // Unlocks anything whose condition is currently met. Returns the newly
 // unlocked achievement definitions (usually empty).
 function checkAchievements() {
+  accumulatePlayTime(); // keep the play-time achievements current
   if (!state.unlockedAchievements || typeof state.unlockedAchievements !== 'object') state.unlockedAchievements = {};
   const stats = getAchievementStats();
   const newly = [];
@@ -2012,7 +2071,10 @@ function achievementTagsHtml(ids) {
   return (Array.isArray(ids) ? ids : [])
     .map(id => achievementById(id))
     .filter(Boolean)
-    .map(a => `<span class="achievement-tag">${escapeHtml(a.name)}</span>`)
+    .map(a => {
+      const color = achievementTierColor(a);
+      return `<span class="achievement-tag" style="border-color:${color};color:${color}">${escapeHtml(a.name)}</span>`;
+    })
     .join('');
 }
 
@@ -2025,10 +2087,8 @@ function toggleEquipAchievement(id) {
   if (at >= 0) {
     equipped.splice(at, 1);
   } else {
-    if (equipped.length >= MAX_EQUIPPED_ACHIEVEMENTS) {
-      showToast(`You can equip up to ${MAX_EQUIPPED_ACHIEVEMENTS} achievement tags. Unequip one first!`, 'warn');
-      return;
-    }
+    // Only one tag at a time: equipping replaces whatever was equipped.
+    equipped.length = 0;
     equipped.push(id);
   }
   state.equippedAchievements = equipped;
@@ -2060,11 +2120,13 @@ function renderAchievements() {
     const btn = isUnlocked
       ? `<button type="button" class="btn btn-outline achievement-equip-btn${isEquipped ? ' equipped' : ''}" data-ach-equip="${escapeHtml(ach.id)}">${isEquipped ? 'Equipped' : 'Equip tag'}</button>`
       : '<span>Locked</span>';
+    const tierColor = achievementTierColor(ach);
     return `
-      <div class="achievement-card${isUnlocked ? ' achievement-unlocked' : ''}">
+      <div class="achievement-card${isUnlocked ? ' achievement-unlocked' : ''}"${isUnlocked ? ` style="border-color:${tierColor}"` : ''}>
+        <div class="achievement-tier" style="color:${tierColor}">${escapeHtml(ach.tier)}</div>
         <div class="achievement-name">${escapeHtml(ach.name)}</div>
         <div class="achievement-desc">${escapeHtml(ach.desc)}</div>
-        <div class="achievement-progress-bar"><div class="achievement-progress-fill" style="width:${p.pct}%"></div></div>
+        <div class="achievement-progress-bar"><div class="achievement-progress-fill" style="width:${p.pct}%;background:${tierColor}"></div></div>
         <div class="achievement-meta"><span>${status}</span>${btn}</div>
       </div>`;
   }).join('');
@@ -2808,6 +2870,8 @@ async function openPacks(packCount, free = false) {
     state.gems -= cost;
   }
   state.totalPacksOpened = (state.totalPacksOpened || 0) + packCount;
+  if (!state.packsOpenedById || typeof state.packsOpenedById !== 'object') state.packsOpenedById = {};
+  state.packsOpenedById[pack.id] = (state.packsOpenedById[pack.id] || 0) + packCount;
   save();
   updatePackDisplay();
 
@@ -3100,6 +3164,8 @@ function sellAllDrawnCards() {
     $('#sell-confirm-modal').style.display = 'none';
     const count = drawn.length;
     state.gems += total;
+    state.totalCardsSold = (state.totalCardsSold || 0) + count;
+    state.totalGemsFromSelling = (state.totalGemsFromSelling || 0) + total;
     save(); // persists + re-renders header (gems / pack buttons)
     pendingCards = [];
     totalCards = 0;

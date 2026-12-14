@@ -1020,11 +1020,12 @@ body.reveal-active #reveal-page { padding-top: 28px; }
   gap: 6px;
 }
 .achievement-card.achievement-unlocked { border-color: #f59e0b; }
+.achievement-tier { font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; }
 .achievement-name { font-weight: 800; }
 .achievement-desc { color: var(--muted); font-size: 0.85rem; flex: 1; }
 .achievement-progress-bar { height: 10px; background: var(--panel-2); border: 1px solid #404040; }
 .achievement-progress-fill { height: 100%; background: #737373; width: 0; }
-.achievement-unlocked .achievement-progress-fill { background: #f59e0b; }
+.achievement-card:not(.achievement-unlocked) .achievement-progress-fill { opacity: 0.45; }
 .achievement-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .achievement-equip-btn { padding: 6px 12px; font-size: 0.8rem; }
 .achievement-equip-btn.equipped { background: #f59e0b; border-color: #f59e0b; color: #171717; }
