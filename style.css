@@ -403,6 +403,18 @@ main { display: grid; gap: 32px; padding-top: 96px; }
   display: inline-block;
 }
 
+.site-footer-logo {
+  height: 44px;
+  width: auto;
+  display: block;
+  transition: var(--transition);
+}
+
+.site-footer-links a:hover .site-footer-logo {
+  transform: scale(1.08);
+  filter: brightness(1.1);
+}
+
 .bulk-controls {
   display: flex;
   align-items: center;
