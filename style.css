@@ -176,7 +176,8 @@ button { border-radius: 0 !important; }
 .discord-profile-name { font-weight: 800; font-size: 1.05rem; }
 .discord-profile-sub { color: var(--muted); font-size: 0.82rem; }
 /* Friends list rows */
-.friend-row { display: flex; align-items: center; gap: 10px; background: var(--panel-2); border: 1px solid #404040; padding: 8px 12px; margin-bottom: 8px; }
+.friend-row { display: flex; align-items: center; gap: 10px; background: var(--panel-2); border: 1px solid #404040; padding: 8px 12px; margin-bottom: 8px; cursor: pointer; }
+.friend-row:hover { border-color: var(--accent); }
 .friend-row-avatar { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; display: block; flex-shrink: 0; }
 .friend-row-avatar--fallback { display: inline-flex; align-items: center; justify-content: center; background: #5865F2; color: #fff; font-size: 1rem; }
 .friend-row-name { font-weight: 700; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -961,7 +962,9 @@ body.reveal-active #reveal-page { padding-top: 28px; }
   border: 1px solid #404040;
   padding: 12px 16px;
   margin-bottom: 10px;
+  cursor: pointer;
 }
+.leaderboard-row:hover { border-color: var(--accent); }
 .leaderboard-me { border-color: #5865F2; }
 .leaderboard-rank { font-weight: 800; font-size: 1.15rem; min-width: 52px; text-align: center; font-variant-numeric: tabular-nums; }
 .leaderboard-rank-1 { color: #f59e0b; }
@@ -985,6 +988,27 @@ body.reveal-active #reveal-page { padding-top: 28px; }
 .leaderboard-best-name { font-size: 0.72rem; font-weight: 800; margin-top: 5px; line-height: 1.15; }
 .leaderboard-best-sub { font-size: 0.62rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
 .leaderboard-best-none { color: var(--muted); font-size: 0.8rem; }
+
+/* Another player's public profile popup */
+.player-profile-dialog {
+  position: relative;
+  background: var(--panel);
+  border: 1px solid #404040;
+  border-radius: var(--radius);
+  padding: 24px;
+  width: min(640px, 92vw);
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: var(--shadow);
+}
+.player-profile-header { display: flex; align-items: center; gap: 16px; margin-bottom: 18px; }
+.player-profile-avatar { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; flex: none; background: #5865F2; display: block; }
+.player-profile-avatar-fallback { display: flex; align-items: center; justify-content: center; font-size: 1.6rem; color: #fff; }
+.player-profile-name { font-weight: 800; font-size: 1.3rem; }
+.player-profile-sub { color: var(--muted); font-size: 0.85rem; }
+.player-profile-best-title { font-weight: 800; margin: 4px 0 10px; }
+.player-profile-best { width: 150px; margin: 0 auto; }
+.player-profile-best-none { color: var(--muted); text-align: center; }
 
 /* Achievements page + equipped tags (profile / leaderboard) */
 .equipped-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }

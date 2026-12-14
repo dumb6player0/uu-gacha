@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>UU Gacha</title>
-  <link rel="stylesheet" href="style.css?v=67" />
+  <link rel="stylesheet" href="style.css?v=68" />
 </head>
 <body>
   <div class="game-container">
@@ -285,6 +285,14 @@
     </div>
   </div>
 
+  <!-- Another player's public profile popup (leaderboard row / friend click) -->
+  <div id="player-profile-modal" class="card-detail-modal" style="display:none;">
+    <div class="player-profile-dialog">
+      <button class="pack-nav-btn card-detail-close" id="player-profile-close-btn" title="Close">×</button>
+      <div id="player-profile-content"><p class="account-note">Loading…</p></div>
+    </div>
+  </div>
+
   <!-- Sell All Duplicates confirmation popup -->
   <div id="sell-confirm-modal" class="card-detail-modal" style="display:none;">
     <div class="confirm-dialog">
@@ -459,6 +467,6 @@
   </div>
 
   <script src="config.js?v=1"></script>
-  <script src="script.js?v=67"></script>
+  <script src="script.js?v=68"></script>
 </body>
 </html>

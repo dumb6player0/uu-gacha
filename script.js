@@ -1628,7 +1628,9 @@ function renderFriends() {
     const btn = document.createElement('button');
     btn.className = 'btn btn-danger friend-remove-btn';
     btn.textContent = 'Remove';
-    btn.addEventListener('click', () => removeFriend(f.id));
+    btn.addEventListener('click', (e) => { e.stopPropagation(); removeFriend(f.id); });
+    row.title = 'View profile';
+    row.addEventListener('click', () => openPlayerProfile(f.id));
     row.appendChild(btn);
     list.appendChild(row);
   });
@@ -2215,7 +2217,7 @@ async function renderLeaderboard() {
     const tagsRaw = achievementTagsHtml(e.achievements);
     const tagsHtml = tagsRaw ? `<div class="leaderboard-tags">${tagsRaw}</div>` : '';
     return `
-    <div class="leaderboard-row${e.id === myId ? ' leaderboard-me' : ''}">
+    <div class="leaderboard-row${e.id === myId ? ' leaderboard-me' : ''}" data-player-id="${escapeHtml(e.id)}" title="View profile">
       <div class="leaderboard-rank${rank <= 3 ? ' leaderboard-rank-' + rank : ''}">${medal}</div>
       ${avatarHtml}
       <div class="leaderboard-main">
@@ -2246,6 +2248,72 @@ async function openLeaderboard() {
 function closeLeaderboard() {
   showView('main');
   history.replaceState(null, '', location.pathname + location.search);
+}
+
+/* ---------- Other players' public profiles ----------
+   Clicking a leaderboard row or a friend opens this popup: avatar, name,
+   equipped achievement tag, and the same stats as your own profile
+   (packs opened / time played / Account Value) plus their best pull.
+   Data comes from the server leaderboard snapshot for that Discord ID. */
+function renderPlayerProfile(p) {
+  const content = $('#player-profile-content');
+  if (!content) return;
+  const rawAvatar = p.avatar || '';
+  const avatarUrl = rawAvatar && !/^https?:\/\//.test(rawAvatar)
+    ? `https://cdn.discordapp.com/avatars/${p.id}/${rawAvatar}.png?size=128` : rawAvatar;
+  const avatarHtml = avatarUrl
+    ? `<img class="player-profile-avatar" src="${escapeHtml(avatarUrl)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()" />`
+    : '<span class="player-profile-avatar player-profile-avatar-fallback">?</span>';
+  const tagsRaw = achievementTagsHtml(p.achievements);
+  const bestHtml = p.best ? `
+      <div class="player-profile-best">
+        <div class="collection-card ${rarityClass(p.best.rarity)}" style="border-color:${RARITIES[p.best.rarity] ? RARITIES[p.best.rarity].color : ''}">
+          ${cardArtHtml(p.best.rarity, p.best.type, p.best.img)}
+          ${editionBadgeHtml(p.best.edition || undefined)}
+          <div class="card-name">${escapeHtml(p.best.name)}</div>
+          <div class="card-type">${escapeHtml(p.best.type || '')} · ${escapeHtml(p.best.rarity)}</div>
+        </div>
+      </div>`
+    : '<p class="player-profile-best-none">No pulls yet</p>';
+  content.innerHTML = `
+    <div class="player-profile-header">
+      ${avatarHtml}
+      <div>
+        <div class="player-profile-name">@${escapeHtml(p.username || 'player')}</div>
+        <div class="player-profile-sub">Discord</div>
+        ${tagsRaw ? `<div class="equipped-tags">${tagsRaw}</div>` : ''}
+      </div>
+    </div>
+    <div class="profile-stats">
+      <div class="profile-stat"><div class="profile-stat-value">${Number(p.rolls || 0).toLocaleString()}</div><div class="profile-stat-label">Total Packs Opened</div></div>
+      <div class="profile-stat"><div class="profile-stat-value">${formatPlayTime(p.timeMs || 0)}</div><div class="profile-stat-label">Time Played</div></div>
+      <div class="profile-stat"><div class="profile-stat-value">${Number(p.value || 0).toLocaleString()}</div><div class="profile-stat-label">Account Value</div></div>
+    </div>
+    <div class="player-profile-best-title">Best Pull</div>
+    ${bestHtml}`;
+}
+
+async function openPlayerProfile(userId) {
+  const modal = $('#player-profile-modal');
+  const content = $('#player-profile-content');
+  if (!modal || !content || !userId) return;
+  modal.style.display = 'flex';
+  content.innerHTML = '<p class="account-note">Loading…</p>';
+  let profile = null;
+  try {
+    const r = await fetch(`${DISCORD_API_BASE}/api/discord/profile/${encodeURIComponent(userId)}`, { credentials: 'include' });
+    if (r.ok) profile = (await r.json()).profile;
+  } catch (e) { /* fall through to the error message below */ }
+  if (!profile) {
+    content.innerHTML = '<p class="account-note">Could not load that profile right now — the Discord server may be waking up, try again in a bit.</p>';
+    return;
+  }
+  renderPlayerProfile(profile);
+}
+
+function closePlayerProfile() {
+  const modal = $('#player-profile-modal');
+  if (modal) modal.style.display = 'none';
 }
 
 function openAccountManager() {
@@ -3244,6 +3312,15 @@ function init() {
   $('#collection-back-btn').addEventListener('click', closeCollection);
   $('#leaderboard-btn').addEventListener('click', openLeaderboard);
   $('#leaderboard-back-btn').addEventListener('click', closeLeaderboard);
+  // Clicking any leaderboard row opens that player's public profile
+  $('#leaderboard-list').addEventListener('click', (e) => {
+    const row = e.target.closest('[data-player-id]');
+    if (row) openPlayerProfile(row.dataset.playerId);
+  });
+  const playerProfileCloseBtn = $('#player-profile-close-btn');
+  if (playerProfileCloseBtn) playerProfileCloseBtn.addEventListener('click', closePlayerProfile);
+  const playerProfileModal = $('#player-profile-modal');
+  if (playerProfileModal) playerProfileModal.addEventListener('click', (e) => { if (e.target === playerProfileModal) closePlayerProfile(); });
   $('#achievements-btn').addEventListener('click', openAchievementsPage);
   $('#achievements-back-btn').addEventListener('click', closeAchievementsPage);
   $('#trading-btn').addEventListener('click', () => showToast('Trading is coming soon!', 'info'));
@@ -3409,6 +3486,7 @@ function init() {
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && $('#sell-confirm-modal').style.display !== 'none') closeSellConfirm();
+    else if (e.key === 'Escape' && $('#player-profile-modal').style.display !== 'none') closePlayerProfile();
   });
 
   const sortSelect = $('#sort-select');
