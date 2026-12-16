@@ -101,10 +101,13 @@ button { border-radius: 0 !important; }
 .site-logo {
   height: 36px;
   width: auto;
-  max-width: 150px;
+  max-width: 180px;
   object-fit: contain;
   display: block;
   flex: none;
+  /* Appear larger than the layout box without expanding the top bar */
+  transform: scale(1.25);
+  transform-origin: center center;
 }
 /* Logo doubles as a "go to main menu" button */
 .logo-btn {
@@ -177,8 +180,6 @@ button { border-radius: 0 !important; }
   color: var(--text);
   font-variant-numeric: tabular-nums;
 }
-/* Collection count number turns black with the button's hover inversion */
-#collection-btn:hover #collection-count { color: #000; }
 .stat.divider {
   width: 1px;
   height: 18px;
