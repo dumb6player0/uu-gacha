@@ -58,8 +58,8 @@ button { border-radius: 0 !important; }
   flex-wrap: nowrap; /* all top-bar buttons stay on one row */
   align-items: center;
   justify-content: space-between;
-  gap: 6px 10px;
-  padding: 6px 12px;
+  gap: 5px 8px;
+  padding: 5px 10px;
   border-bottom: 1px solid #404040;
   position: fixed;
   top: 0;
@@ -74,17 +74,34 @@ button { border-radius: 0 !important; }
   box-sizing: border-box;
 }
 
+.header-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 4px;
+  flex: none;
+  min-width: 0;
+}
+.header-right {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 4px;
+  flex: none;
+  margin-left: auto; /* push the right cluster (gems, Discord/Admin, daily) to the right */
+}
+
 .game-title {
-  font-size: 1.75rem;
+  font-size: 1.5rem;
   letter-spacing: 0.5px;
   line-height: 0;
   /* Logo + Collection button stay on the left; .player-stats (gems pod)
      carries margin-left:auto to push gems/Discord/Admin/daily right */
 }
 .site-logo {
-  height: 42px;
+  height: 36px;
   width: auto;
-  max-width: 180px;
+  max-width: 150px;
   object-fit: contain;
   display: block;
   flex: none;
@@ -102,20 +119,35 @@ button { border-radius: 0 !important; }
 .logo-btn:hover { transform: scale(1.05); filter: brightness(1.15); }
 .logo-btn:active { transform: scale(0.97); }
 @media (max-width: 1100px) {
-  /* Too narrow for one row: let the top bar wrap again instead of overflowing */
+  /* Too narrow for one row: let the top bar wrap instead of overflowing */
   .header { flex-wrap: wrap; }
 }
 @media (max-width: 640px) {
-  .site-logo { height: 36px; max-width: 150px; }
+  /* Compact mobile header: smaller buttons + tight wrap so it never
+     covers half the screen. Items pack 2-3 per row instead of stacking. */
+  .header { padding: 4px 8px; gap: 4px 6px; flex-wrap: wrap; }
+  .header-left, .header-right { flex-wrap: wrap; gap: 4px; }
+  .header-right { justify-content: flex-end; }
+  .site-logo { height: 30px; max-width: 120px; }
+  .header-btn { padding: 2px 6px; font-size: 0.68rem; }
+  .player-stats { padding: 4px 8px; gap: 6px; margin-left: 0; }
+  .stat { font-size: 0.72rem; gap: 5px; }
+  .stat.divider { height: 14px; margin: 0 2px; }
+  .gem-icon { height: 0.9em; }
+  .discord-pod { font-size: 0.68rem; padding: 1px 6px 1px 1px; gap: 4px; }
+  .discord-pod-avatar { width: 16px; height: 16px; }
+  .discord-pod-avatar--fallback { font-size: 0.68rem; }
+  .invite-btn { padding: 2px 6px; font-size: 0.68rem; }
+  .invite-btn img.gem-icon { height: 0.9em; }
 }
 
 .player-stats {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   margin-left: auto; /* push gems pod + Discord/Admin/daily to the far right */
   background: var(--panel);
-  padding: 6px 12px;
+  padding: 5px 10px;
   border-radius: 0; /* square corners, like every other button */
   border: 1px solid #404040;
   box-shadow: var(--shadow);
@@ -125,8 +157,8 @@ button { border-radius: 0 !important; }
 .stat {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 0.85rem;
+  gap: 6px;
+  font-size: 0.78rem;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -156,19 +188,19 @@ button { border-radius: 0 !important; }
 
 .header-actions {
   display: flex;
-  gap: 8px;
+  gap: 6px;
   flex-wrap: nowrap;
   align-items: center;
   flex: none;
 }
 .header-middle {
   display: flex;
-  gap: 8px;
+  gap: 6px;
   flex-wrap: nowrap;
   align-items: center;
   flex: none;
 }
-.header-btn { padding: 4px 9px; font-size: 0.78rem; white-space: nowrap; flex: none; }
+.header-btn { padding: 3px 7px; font-size: 0.72rem; white-space: nowrap; flex: none; }
 /* Invite-reward claim button (gold, appears in the top bar when gems are waiting) */
 .invite-btn { background: #f59e0b; border-color: #f59e0b; color: #171717; font-weight: 800; }
 .invite-btn:hover { filter: brightness(1.1); }
