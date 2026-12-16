@@ -2296,10 +2296,15 @@ function closeLeaderboard() {
    Clicking a leaderboard row or a friend opens this popup: avatar, name,
    equipped achievement tag, and the same stats as your own profile
    (packs opened / time played / Account Value) plus their best pull.
-   Data comes from the server leaderboard snapshot for that Discord ID. */
+   Data comes from the server leaderboard snapshot for that Discord ID.
+   The popup also has an Add Friend button (same mutual add as the friend
+   link) when the viewer is signed in and it's not their own profile. */
+let currentPlayerProfile = null; // profile currently shown in the popup (friend-button refresh)
+
 function renderPlayerProfile(p) {
   const content = $('#player-profile-content');
   if (!content) return;
+  currentPlayerProfile = p;
   const rawAvatar = p.avatar || '';
   const avatarUrl = rawAvatar && !/^https?:\/\//.test(rawAvatar)
     ? `https://cdn.discordapp.com/avatars/${p.id}/${rawAvatar}.png?size=128` : rawAvatar;
@@ -2317,6 +2322,19 @@ function renderPlayerProfile(p) {
         </div>
       </div>`
     : '<p class="player-profile-best-none">No pulls yet</p>';
+  const viewer = discordOAuthUser;
+  const isSelf = !!(viewer && viewer.id === p.id);
+  const isFriend = Array.isArray(discordFriends) && discordFriends.some(f => f.id === p.id);
+  let friendActionHtml = '';
+  if (!isSelf) {
+    if (!viewer) {
+      friendActionHtml = `<div class="player-profile-friend-action"><button type="button" class="btn player-profile-add-friend-btn" disabled>Link Discord to Add Friend</button></div>`;
+    } else if (isFriend) {
+      friendActionHtml = `<div class="player-profile-friend-action"><button type="button" class="btn player-profile-add-friend-btn" disabled>Friends</button></div>`;
+    } else {
+      friendActionHtml = `<div class="player-profile-friend-action"><button type="button" class="btn player-profile-add-friend-btn" id="player-profile-add-friend-btn">Add Friend</button></div>`;
+    }
+  }
   content.innerHTML = `
     <div class="player-profile-header">
       ${avatarHtml}
@@ -2326,6 +2344,7 @@ function renderPlayerProfile(p) {
         ${tagsRaw ? `<div class="equipped-tags">${tagsRaw}</div>` : ''}
       </div>
     </div>
+    ${friendActionHtml}
     <div class="profile-stats">
       <div class="profile-stat"><div class="profile-stat-value">${Number(p.rolls || 0).toLocaleString()}</div><div class="profile-stat-label">Total Packs Opened</div></div>
       <div class="profile-stat"><div class="profile-stat-value">${formatPlayTime(p.timeMs || 0)}</div><div class="profile-stat-label">Time Played</div></div>
@@ -2333,6 +2352,36 @@ function renderPlayerProfile(p) {
     </div>
     <div class="player-profile-best-title">Best Pull</div>
     ${bestHtml}`;
+
+  const addFriendBtn = content.querySelector('#player-profile-add-friend-btn');
+  if (addFriendBtn && viewer && !isSelf && !isFriend) {
+    addFriendBtn.addEventListener('click', async () => {
+      addFriendBtn.disabled = true;
+      addFriendBtn.textContent = 'Adding…';
+      const data = await addFriendById(p.id, true); // announces via toast; refreshes the friends list + achievements
+      if (data && data.friend) {
+        renderPlayerProfile(p); // now shows the disabled "Friends" state
+      } else {
+        addFriendBtn.disabled = false;
+        addFriendBtn.textContent = 'Add Friend';
+        const err = (data && data.error) || '';
+        showToast(err === 'not_signed_in' ? 'Link Discord first to add friends.'
+          : err === 'unknown_user' ? 'That player could not be found on the server.'
+          : err === 'network' ? 'Could not reach the Discord server right now — try again in a bit.'
+          : 'Could not add that friend.', 'warn');
+      }
+    });
+  }
+  if (viewer && !isSelf && !Array.isArray(discordFriends)) {
+    // Friends list not loaded yet — fetch it, then re-render so the button
+    // shows the correct Add Friend / Friends state.
+    loadFriends().then(() => {
+      const modal = $('#player-profile-modal');
+      if (Array.isArray(discordFriends) && currentPlayerProfile === p && modal && modal.style.display !== 'none') {
+        renderPlayerProfile(p);
+      }
+    });
+  }
 }
 
 async function openPlayerProfile(userId) {

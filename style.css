@@ -1018,6 +1018,11 @@ body.reveal-active #reveal-page { padding-top: 28px; }
 .player-profile-best-title { font-weight: 800; margin: 4px 0 10px; }
 .player-profile-best { width: 150px; margin: 0 auto; }
 .player-profile-best-none { color: var(--muted); text-align: center; }
+.player-profile-friend-action { margin: 0 0 18px; }
+.player-profile-add-friend-btn { padding: 8px 16px; font-weight: 800; }
+.player-profile-add-friend-btn:not(:disabled) { background: #5865F2; border-color: #5865F2; color: #fff; }
+.player-profile-add-friend-btn:not(:disabled):hover { background: #4752c4; border-color: #4752c4; }
+.player-profile-add-friend-btn:disabled { opacity: .6; cursor: default; }
 
 /* Achievements page + equipped tags (profile / leaderboard) */
 .equipped-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
