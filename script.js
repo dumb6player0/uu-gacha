@@ -1470,6 +1470,7 @@ const DISCORD_API_BASE = (((window.UU_GACHA_CONFIG || {}).DISCORD_BACKEND) || ''
 
 let discordOAuthAvailable = null; // null=unknown, true/false after probing /api/discord/me
 let discordOAuthUser = null;      // { id, username, avatar } when signed in
+let lastProbedDiscordUserId = null; // restore this player's leaderboard spot once per login session
 
 async function probeDiscordOAuth() {
   if (location.protocol !== 'http:' && location.protocol !== 'https:') return false;
@@ -1493,6 +1494,15 @@ async function refreshDiscordOAuth(state) {
       state.discord = discordOAuthUser.username; // persist the verified username + avatar
       state.discordAvatar = avatar;
       save();
+    }
+    // Re-submit my spot on the global board the first time a Discord login
+    // is detected this session. This restores my entry after the Render
+    // free tier (ephemeral disk) wiped leaderboard.json on a redeploy —
+    // the profile/leaderboard pages would re-submit anyway, but this makes
+    // the board repopulate as soon as the player loads any page.
+    if (discordOAuthUser.id !== lastProbedDiscordUserId) {
+      lastProbedDiscordUserId = discordOAuthUser.id;
+      submitLeaderboardStats(); // fire-and-forget
     }
   }
   // Always re-render: the header pod/status must reflect both the signed-in
