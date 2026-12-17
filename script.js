@@ -1803,7 +1803,7 @@ async function claimInviteReward() {
 }
 
 function showView(name) {
-  const views = { main: '#main-view', admin: '#admin-page', reveal: '#reveal-page', collection: '#collection-page', profile: '#profile-page', leaderboard: '#leaderboard-page', achievements: '#achievements-page' };
+  const views = { main: '#main-view', admin: '#admin-page', reveal: '#reveal-page', collection: '#collection-page', profile: '#profile-page', leaderboard: '#leaderboard-page', achievements: '#achievements-page', trades: '#trades-page' };
   Object.entries(views).forEach(([k, sel]) => {
     const el = $(sel);
     if (el) el.style.display = (k === name) ? '' : 'none';
@@ -2182,6 +2182,306 @@ function openAchievementsPage() {
 function closeAchievementsPage() {
   showView('main');
   history.replaceState(null, '', location.pathname + location.search);
+}
+
+/* ---------- Trading (server-stored listings, local card swap) ---------- */
+function openTradesPage() {
+  showView('trades');
+  history.replaceState(null, '', location.pathname + location.search + '#trades');
+  window.scrollTo(0, 0);
+  tradesTab = 'browse';
+  syncTradesTabs();
+  fetchTrades();
+}
+
+function closeTradesPage() {
+  showView('main');
+  history.replaceState(null, '', location.pathname + location.search);
+  closeTradeRespondModal();
+}
+
+let tradesTab = 'browse';
+let trades = [];
+let myCollectionCards = []; // snapshot of own collection for card picking
+let respondingTradeId = null;
+
+function syncTradesTabs() {
+  document.querySelectorAll('.trades-tab').forEach(b => {
+    b.classList.toggle('trades-tab-active', b.dataset.tab === tradesTab);
+  });
+}
+
+/* ---------- Trading helpers ---------- */
+function getOwnedVariants() {
+  const map = new Map();
+  for (const c of state.collection) {
+    const key = c.name + '|' + (c.edition || '');
+    if (!map.has(key)) map.set(key, { name: c.name, edition: c.edition || '', rarity: c.rarity, type: c.type, img: c.img, count: 0 });
+    map.get(key).count++;
+  }
+  return Array.from(map.values()).sort((a, b) => {
+    const ra = (RARITY_RANK[a.rarity] ?? 99) - (RARITY_RANK[b.rarity] ?? 99);
+    if (ra) return ra;
+    return a.name.localeCompare(b.name);
+  });
+}
+
+let tradeOffering = [], tradeWanting = [];
+
+function renderTradePicker(pickerId, cards) {
+  const el = $(pickerId);
+  if (!el) return;
+  const variants = getOwnedVariants();
+  const already = new Set(cards.map(c => c.name + '|' + c.edition));
+  let html = '<div class="trade-picker-row"><select class="trade-picker-select" id="picker-select-' + pickerId + '">';
+  for (const v of variants) {
+    const disabled = already.has(v.name + '|' + v.edition);
+    html += `<option value="${escapeHtml(v.name)}||${escapeHtml(v.edition)}" ${disabled ? 'disabled' : ''}>${escapeHtml(v.name)} ${v.edition ? '(' + escapeHtml(v.edition) + ')' : ''} ×${v.count}</option>`;
+  }
+  html += '</select> <input type="number" id="picker-qty-' + pickerId + '" min="1" value="1" style="width:44px" /> <button class="btn btn-outline trade-picker-add" id="picker-add-' + pickerId + '">Add</button></div>';
+  html += '<div class="trade-selected">';
+  for (const c of cards) {
+    html += `<span class="trade-chip">${escapeHtml(c.name)}${c.edition ? ' (' + escapeHtml(c.edition) + ')' : ''} <button class="trade-chip-rem" data-name="${escapeHtml(c.name)}" data-edition="${escapeHtml(c.edition || '')}">×</button></span>`;
+  }
+  html += '</div>';
+  el.innerHTML = html;
+  const addBtn = $('#picker-add-' + pickerId);
+  if (addBtn) {
+    addBtn.onclick = () => {
+      const sel = $('#picker-select-' + pickerId);
+      const qty = Math.max(1, Math.floor(Number($('#picker-qty-' + pickerId).value) || 1));
+      if (!sel) return;
+      const [name, edition] = sel.value.split('||');
+      const variant = getOwnedVariants().find(v => v.name === name && v.edition === edition);
+      if (!variant) return;
+      const max = Math.min(qty, variant.count);
+      for (let i = 0; i < max; i++) cards.push({ name: variant.name, edition: variant.edition || '', rarity: variant.rarity, type: variant.type, img: variant.img });
+      $('#picker-qty-' + pickerId).value = 1;
+      renderTradePicker(pickerId, cards);
+    };
+  }
+  el.querySelectorAll('.trade-chip-rem').forEach(b => {
+    b.addEventListener('click', () => {
+      const name = b.dataset.name, edition = b.dataset.edition;
+      const i = cards.findIndex(c => c.name === name && c.edition === edition);
+      if (i >= 0) cards.splice(i, 1);
+      renderTradePicker(pickerId, cards);
+    });
+  });
+}
+
+async function fetchTrades() {
+  const list = $('#trades-list');
+  if (!list) return;
+  try {
+    const url = tradesTab === 'mine' ? '/api/discord/trades?mine=1' : tradesTab === 'pending' ? '/api/discord/trades?pending=1' : '/api/discord/trades';
+    const r = await fetch(`${DISCORD_API_BASE}${url}`, { credentials: 'include' });
+    if (!r.ok) throw new Error('bad status');
+    trades = (await r.json()).trades || [];
+  } catch (e) {
+    trades = [];
+    list.innerHTML = '<p class="account-note">Could not reach the trading server right now — try again in a bit.</p>';
+    return;
+  }
+  renderTrades();
+}
+
+function rarityClass(rarity) { return 'r-' + (rarity || 'common').toLowerCase(); }
+
+function tradeCardImg(card) {
+  if (card.img) return `<img class="trade-card-img" src="${escapeHtml(card.img)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()" />`;
+  return cardArtHtml(card.rarity || 'Common', card.type || '', card.img || '');
+}
+
+function renderTrades() {
+  const list = $('#trades-list');
+  const title = $('#trades-list-title');
+  if (!list) return;
+  const me = discordOAuthUser ? discordOAuthUser.id : '';
+  const ownedVariants = new Set(getOwnedVariants().map(v => v.name + '|' + v.edition));
+  let filtered = trades.slice();
+  const search = ($('#trade-search').value || '').toLowerCase();
+  const filterHave = $('#trade-filter-have') && $('#trade-filter-have').checked;
+  const filterWant = $('#trade-filter-want') && $('#trade-filter-want').checked;
+  if (search) filtered = filtered.filter(t => (t.posterName || '').toLowerCase().includes(search) || t.offering.some(c => c.name.toLowerCase().includes(search)) || t.wanting.some(c => c.name.toLowerCase().includes(search)));
+  if (filterHave) filtered = filtered.filter(t => t.wanting.some(c => ownedVariants.has(c.name + '|' + c.edition)));
+  if (filterWant) filtered = filtered.filter(t => t.offering.some(c => ownedVariants.has(c.name + '|' + c.edition)));
+  if (title) title.textContent = tradesTab === 'mine' ? 'My Listings' : (tradesTab === 'pending' ? 'Awaiting My Confirm' : 'Available Listings');
+  if (!filtered.length) {
+    list.innerHTML = '<p class="account-note">No listings match.</p>';
+    return;
+  }
+  list.innerHTML = filtered.map(t => {
+    const isMine = t.posterId === me;
+    const isPendingMine = t.status === 'pending' && t.posterId === me;
+    const canRespond = t.status === 'open' && t.posterId !== me;
+    const daysLeft = Math.max(0, Math.ceil((t.expiresAt - Date.now()) / 86400000));
+    const kindLabel = t.kind === 'want' ? 'Want to Buy' : 'Trade Offer';
+    const statusChip = t.status === 'open' ? `<span class="trade-status trade-status-open">Open</span>` : t.status === 'pending' ? `<span class="trade-status trade-status-pending">Pending</span>` : t.status === 'expired' ? `<span class="trade-status trade-status-expired">Expired</span>` : `<span class="trade-status trade-status-cancelled">Cancelled</span>`;
+    const cardsHtml = side => (t[side] || []).map(c => `<div class="trade-card-small ${rarityClass(c.rarity)}" style="border-color:${RARITIES[c.rarity] ? RARITIES[c.rarity].color : ''}">${tradeCardImg(c)}${c.edition ? `<span class="trade-edition-badge ed-${c.edition.toLowerCase()}">${escapeHtml(c.edition)}</span>` : ''}<div class="trade-card-name">${escapeHtml(c.name)}</div></div>`).join('') || '<span class="trade-empty">none</span>';
+    let actions = '';
+    if (canRespond) actions = `<button class="btn btn-outline trade-respond-btn" data-id="${escapeHtml(t.id)}">Propose Trade</button>`;
+    else if (isPendingMine) actions = `<button class="btn btn-outline trade-confirm-btn" data-id="${escapeHtml(t.id)}">Confirm Trade</button> <button class="btn btn-outline trade-decline-btn" data-id="${escapeHtml(t.id)}">Decline</button>`;
+    else if (isMine && t.status === 'open') actions = `<button class="btn btn-outline trade-cancel-btn" data-id="${escapeHtml(t.id)}">Cancel Listing</button>`;
+    return `<div class="trade-listing ${isMine ? 'trade-mine' : ''} ${isPendingMine ? 'trade-pending-mine' : ''}">
+      <div class="trade-header">
+        <div class="trade-poster">${escapeHtml(t.posterName || 'player')}</div>
+        <div class="trade-kind">${kindLabel}</div>
+        ${statusChip}<div class="trade-expires">Expires in ${daysLeft} day${daysLeft === 1 ? '' : 's'}</div>
+      </div>
+      <div class="trade-sides">
+        <div class="trade-side"><div class="trade-side-label">Offering</div>${cardsHtml('offering')}</div>
+        <div class="trade-arrow">⇄</div>
+        <div class="trade-side"><div class="trade-side-label">Wanting</div>${cardsHtml('wanting')}</div>
+      </div>
+      <div class="trade-actions">${actions}</div>
+    </div>`;
+  }).join('');
+  list.querySelectorAll('.trade-respond-btn').forEach(b => b.addEventListener('click', () => openTradeRespond(b.dataset.id)));
+  list.querySelectorAll('.trade-confirm-btn').forEach(b => b.addEventListener('click', () => respondTrade(b.dataset.id, 'confirm')));
+  list.querySelectorAll('.trade-decline-btn').forEach(b => b.addEventListener('click', () => respondTrade(b.dataset.id, 'decline')));
+  list.querySelectorAll('.trade-cancel-btn').forEach(b => b.addEventListener('click', () => respondTrade(b.dataset.id, 'cancel')));
+}
+
+async function postTrade() {
+  const kind = $('#trade-kind').value;
+  const offering = tradeOffering.map(c => ({ name: c.name, rarity: c.rarity, edition: c.edition, type: c.type, img: c.img }));
+  const wanting = tradeWanting.map(c => ({ name: c.name, rarity: c.rarity, edition: c.edition, type: c.type, img: c.img }));
+  if (!offering.length && !wanting.length) { showToast('Add at least one card to offer or want.', 'warn'); return; }
+  try {
+    const r = await fetch(`${DISCORD_API_BASE}/api/discord/trades/create`, {
+      method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kind, offering, wanting }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { showToast(d.error || 'Could not post listing.', 'warn'); return; }
+    tradeOffering = []; tradeWanting = [];
+    renderTradePicker('trade-offering-picker', tradeOffering);
+    renderTradePicker('trade-wanting-picker', tradeWanting);
+    $('#trade-post-note').textContent = 'Listing posted!';
+    setTimeout(() => { $('#trade-post-note').textContent = ''; }, 2000);
+    fetchTrades();
+    showToast('Trade listing posted.', 'success');
+  } catch (e) { showToast('Could not reach the trading server.', 'warn'); }
+}
+
+async function respondTrade(tradeId, action) {
+  try {
+    const r = await fetch(`${DISCORD_API_BASE}/api/discord/trades/${encodeURIComponent(tradeId)}/${action}`, { method: 'POST', credentials: 'include' });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { showToast(d.error || 'Could not ' + action + ' trade.', 'warn'); return; }
+    showToast(action === 'cancel' ? 'Listing cancelled.' : (action === 'decline' ? 'Trade declined.' : 'Trade completed!'), 'success');
+    fetchTrades();
+    if (action === 'confirm') {
+      // apply the swap locally: give responderOffer to poster, give poster's offering+wanting to responder
+      applyTradeLocally(tradeId);
+    }
+  } catch (e) { showToast('Could not reach the trading server.', 'warn'); }
+}
+
+async function openTradeRespond(tradeId) {
+  const t = trades.find(x => x.id === tradeId);
+  if (!t) return;
+  respondingTradeId = tradeId;
+  const meVariants = getOwnedVariants();
+  let responderSel = [];
+  const content = $('#trade-respond-content');
+  const modal = $('#trade-respond-modal');
+  const render = () => {
+    const chips = responderSel.map(c => `<span class="trade-chip">${escapeHtml(c.name)}${c.edition ? ' (' + escapeHtml(c.edition) + ')' : ''} <button class="trade-chip-rem" data-name="${escapeHtml(c.name)}" data-edition="${escapeHtml(c.edition || '')}">×</button></span>`).join('');
+    content.innerHTML = `
+      <div class="trade-respond-header">
+        <div class="trade-respond-poster">From @${escapeHtml(t.posterName || 'player')}</div>
+        <div class="trade-respond-kind">${t.kind === 'want' ? 'Want to Buy' : 'Trade Offer'}</div>
+      </div>
+      <div class="trade-sides">
+        <div class="trade-side"><div class="trade-side-label">They Offer</div>${(t.offering || []).map(c => `<div class="trade-card-small ${rarityClass(c.rarity)}" style="border-color:${RARITIES[c.rarity] ? RARITIES[c.rarity].color : ''}">${tradeCardImg(c)}${c.edition ? `<span class="trade-edition-badge ed-${c.edition.toLowerCase()}">${escapeHtml(c.edition)}</span>` : ''}<div class="trade-card-name">${escapeHtml(c.name)}</div></div>`).join('') || '<span class="trade-empty">none</span>'}</div>
+        <div class="trade-arrow">⇄</div>
+        <div class="trade-side"><div class="trade-side-label">They Want</div>${(t.wanting || []).map(c => `<div class="trade-card-small ${rarityClass(c.rarity)}" style="border-color:${RARITIES[c.rarity] ? RARITIES[c.rarity].color : ''}">${tradeCardImg(c)}${c.edition ? `<span class="trade-edition-badge ed-${c.edition.toLowerCase()}">${escapeHtml(c.edition)}</span>` : ''}<div class="trade-card-name">${escapeHtml(c.name)}</div></div>`).join('') || '<span class="trade-empty">none</span>'}</div>
+      </div>
+      <div class="trade-respond-pick">
+        <div class="trade-respond-pick-label">Your cards to offer in return</div>
+        <div class="trade-picker" id="trade-respond-picker"></div>
+        <div class="trade-selected">${chips}</div>
+      </div>
+      <div class="trade-respond-actions">
+        <button class="btn btn-outline" id="trade-respond-cancel-btn">Cancel</button>
+        <button class="btn" id="trade-respond-propose-btn" ${!responderSel.length ? 'disabled' : ''}>Propose Trade</button>
+      </div>
+    `;
+    renderTradePicker('trade-respond-picker', responderSel);
+    $('#trade-respond-cancel-btn').onclick = closeTradeRespondModal;
+    $('#trade-respond-propose-btn').onclick = async () => {
+      const offering = responderSel.map(c => ({ name: c.name, rarity: c.rarity, edition: c.edition, type: c.type, img: c.img }));
+      try {
+        const r = await fetch(`${DISCORD_API_BASE}/api/discord/trades/${encodeURIComponent(tradeId)}/respond`, {
+          method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ offering }),
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { showToast(d.error || 'Could not propose trade.', 'warn'); return; }
+        closeTradeRespondModal();
+        showToast('Trade proposed — waiting for them to confirm.', 'success');
+        fetchTrades();
+      } catch (e) { showToast('Could not reach the trading server.', 'warn'); }
+    };
+  };
+  modal.style.display = 'flex';
+  render();
+}
+
+function closeTradeRespondModal() {
+  const modal = $('#trade-respond-modal');
+  if (modal) modal.style.display = 'none';
+  respondingTradeId = null;
+}
+
+function applyTradeLocally(tradeId) {
+  const t = trades.find(x => x.id === tradeId);
+  if (!t) return;
+  const me = discordOAuthUser ? discordOAuthUser.id : '';
+  const isPoster = t.posterId === me;
+  // cards I give = responderOffer (if I'm responder) or offering (if I'm poster)
+  const iGive = isPoster ? (t.offering || []) : (t.responderOffer || []);
+  const iGet = isPoster ? (t.responderOffer || []) : (t.offering || []);
+  // remove iGive from collection (by name+edition), add iGet
+  const giveCounts = {};
+  for (const c of iGive) { const k = c.name + '|' + c.edition; giveCounts[k] = (giveCounts[k] || 0) + 1; }
+  const remaining = [];
+  for (const c of state.collection) {
+    const k = c.name + '|' + c.edition;
+    if (giveCounts[k] > 0) { giveCounts[k]--; }
+    else remaining.push(c);
+  }
+  state.collection = remaining;
+  for (const c of iGet) state.collection.push({ ...c, pulledAt: Date.now() });
+  save();
+  renderCollection();
+  showToast('Trade completed — cards swapped!', 'success');
+}
+
+/* wire trades UI */
+function initTradesUI() {
+  const back = $('#trades-back-btn');
+  if (back) back.addEventListener('click', closeTradesPage);
+  document.querySelectorAll('.trades-tab').forEach(b => {
+    b.addEventListener('click', () => { tradesTab = b.dataset.tab; syncTradesTabs(); fetchTrades(); });
+  });
+  $('#trade-add-offering')?.addEventListener('click', () => renderTradePicker('trade-offering-picker', tradeOffering));
+  $('#trade-add-wanting')?.addEventListener('click', () => renderTradePicker('trade-wanting-picker', tradeWanting));
+  $('#trade-post-btn')?.addEventListener('click', postTrade);
+  $('#trade-kind')?.addEventListener('change', () => {
+    const isWant = $('#trade-kind').value === 'want';
+    $('#trade-offering-picker').style.display = isWant ? 'none' : '';
+    $('#trade-wanting-picker').style.display = '';
+  });
+  $('#trade-search')?.addEventListener('input', () => renderTrades());
+  $('#trade-filter-have')?.addEventListener('change', () => renderTrades());
+  $('#trade-filter-want')?.addEventListener('change', () => renderTrades());
+  const respondClose = $('#trade-respond-close-btn');
+  if (respondClose) respondClose.addEventListener('click', closeTradeRespondModal);
+  const respondModal = $('#trade-respond-modal');
+  if (respondModal) respondModal.addEventListener('click', (e) => { if (e.target === respondModal) closeTradeRespondModal(); });
 }
 
 /* ---------- Leaderboard (ranked by Account Value, server-stored) ----------
@@ -3497,7 +3797,7 @@ function init() {
   if (playerProfileModal) playerProfileModal.addEventListener('click', (e) => { if (e.target === playerProfileModal) closePlayerProfile(); });
   $('#achievements-btn').addEventListener('click', openAchievementsPage);
   $('#achievements-back-btn').addEventListener('click', closeAchievementsPage);
-  $('#trading-btn').addEventListener('click', () => showToast('Trading is coming soon!', 'info'));
+  $('#trading-btn').addEventListener('click', openTradesPage);
 
   // Discord linking (the only account feature — no local multi-accounts).
   // Logged in -> header pod opens the profile page; logged out -> Discord page.
@@ -3690,6 +3990,8 @@ function init() {
   $('#signed-prev').addEventListener('click', () => stepSignedMenu(-1));
   $('#signed-next').addEventListener('click', () => stepSignedMenu(1));
 
+  initTradesUI();
+
   // Returning from the Discord OAuth round-trip lands back on Accounts
   if (/^#(?:friend|invite)=\d{17,20}$/.test(location.hash)) {
     openAccountManager(); // probe running inside will complete the friend/invite flow after sign-in (or now, if already linked)
@@ -3702,6 +4004,7 @@ function init() {
   else if (location.hash === '#achievements') openAchievementsPage();
   else if (location.hash === '#leaderboard') openLeaderboard();
   else if (location.hash === '#profile') openProfilePage();
+  else if (location.hash === '#trades') openTradesPage();
   else if (location.hash === '#collection') openCollection();
   else if (location.hash === '#accounts') openAccountManager();
   else refreshDiscordOAuth(state); // sync a verified Discord username if signed in

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>UU Gacha</title>
-  <link rel="stylesheet" href="style.css?v=74" />
+  <link rel="stylesheet" href="style.css?v=75" />
 </head>
 <body>
   <div class="game-container">
@@ -185,6 +185,70 @@
         </div>
         <div class="achievements-list" id="achievements-list"></div>
       </section>
+    </div>
+  </div>
+
+  <!-- Trading page -->
+  <div id="trades-page" class="page-view" style="display:none;">
+    <div class="trades-dialog">
+      <button class="btn btn-outline" id="trades-back-btn">← Back to Game</button>
+      <section class="trades-content">
+        <h2>Trading</h2>
+        <p class="account-note">Post trade offers and want-to-buys, browse other players' listings, and swap cards. Listings expire after 5 days.</p>
+
+        <div class="trades-tabs">
+          <button class="trades-tab trades-tab-active" data-tab="browse">Browse Listings</button>
+          <button class="trades-tab" data-tab="mine">My Listings</button>
+          <button class="trades-tab" data-tab="pending">Awaiting My Confirm</button>
+        </div>
+
+        <!-- Post a listing -->
+        <div class="trades-card trades-post">
+          <h3>Post a Listing</h3>
+          <div class="trade-form-row">
+            <label>Kind</label>
+            <select id="trade-kind">
+              <option value="offer">Trade Offer (cards I give ⇄ cards I want)</option>
+              <option value="want">Want to Buy (cards I'm looking for)</option>
+            </select>
+          </div>
+          <div class="trade-form-row">
+            <label>Cards I'm Offering</label>
+            <div class="trade-picker" id="trade-offering-picker"></div>
+            <button class="btn btn-outline" id="trade-add-offering">+ Add a card from my collection</button>
+            <div class="trade-picker-hint">Pick cards you own to offer. Leave empty to post a want-to-buy.</div>
+          </div>
+          <div class="trade-form-row">
+            <label>Cards I Want</label>
+            <div class="trade-picker" id="trade-wanting-picker"></div>
+            <button class="btn btn-outline" id="trade-add-wanting">+ Add a card I want</button>
+            <div class="trade-picker-hint">Cards you'd like to receive in return.</div>
+          </div>
+          <button class="btn" id="trade-post-btn">Post Listing</button>
+          <div class="trade-post-note" id="trade-post-note"></div>
+        </div>
+
+        <!-- Listings -->
+        <div class="trades-card trades-listings">
+          <h3 id="trades-list-title">Available Listings</h3>
+          <div class="trade-filters">
+            <input type="text" id="trade-search" placeholder="Search cards or player…" />
+            <label><input type="checkbox" id="trade-filter-have" /> I have cards they want</label>
+            <label><input type="checkbox" id="trade-filter-want" /> They want cards I have</label>
+          </div>
+          <div class="trades-list" id="trades-list">
+            <p class="account-note">Loading listings…</p>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Respond to a trade modal -->
+  <div id="trade-respond-modal" class="card-detail-modal" style="display:none;">
+    <div class="player-profile-dialog">
+      <button class="pack-nav-btn card-detail-close" id="trade-respond-close-btn" title="Close">×</button>
+      <div id="trade-respond-content"><p class="account-note">Loading…</p></div>
     </div>
   </div>
 
@@ -471,6 +535,6 @@
   </div>
 
   <script src="config.js?v=1"></script>
-  <script src="script.js?v=74"></script>
+  <script src="script.js?v=75"></script>
 </body>
 </html>
