@@ -1165,6 +1165,7 @@ function confirmSellAllDuplicates() {
 function renderHeader() {
   $('#gems').textContent = state.gems;
   // My Collection progress: % complete + unique cards owned / total cards in pool
+  const unique = new Set(state.collection.map(c => c.name + '||' + (c.edition || ''))).size;
   const totalCards = TOTAL_UNIQUE_CARDS || 0;
   const pct = totalCards > 0 ? (unique / totalCards) * 100 : 0;
   const pctText = `${Math.round(pct * 10) / 10}%`;
