@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>UU Gacha</title>
-  <link rel="stylesheet" href="style.css?v=75" />
+  <link rel="stylesheet" href="style.css?v=76" />
 </head>
 <body>
   <div class="game-container">
@@ -59,6 +59,7 @@
                   <div class="chance-row" id="pack-rarity-chances"></div>
                   <div class="chance-row" id="pack-edition-chances"></div>
                 </div>
+                <button class="btn btn-outline" id="pack-see-all-btn">See All Cards</button>
                 <div class="pack-preview" id="pack-preview"></div>
               </div>
               <button class="pull-btn" id="pull-btn">Open Pack</button>
@@ -353,6 +354,18 @@
     </div>
   </div>
 
+  <!-- Pack loot pool popup (See All Cards button in the pack menu) -->
+  <div id="pack-pool-modal" class="card-detail-modal" style="display:none;">
+    <div class="card-detail-dialog pack-pool-dialog">
+      <button class="pack-nav-btn card-detail-close" id="pack-pool-close-btn" title="Close">×</button>
+      <div class="pack-pool-header">
+        <h2 class="pack-pool-title" id="pack-pool-title">Pack Loot Pool</h2>
+        <span class="pack-pool-note" id="pack-pool-note"></span>
+      </div>
+      <div id="pack-pool-list" class="pack-pool-list"></div>
+    </div>
+  </div>
+
   <!-- Another player's public profile popup (leaderboard row / friend click) -->
   <div id="player-profile-modal" class="card-detail-modal" style="display:none;">
     <div class="player-profile-dialog">
@@ -535,6 +548,6 @@
   </div>
 
   <script src="config.js?v=1"></script>
-  <script src="script.js?v=75"></script>
+  <script src="script.js?v=76"></script>
 </body>
 </html>

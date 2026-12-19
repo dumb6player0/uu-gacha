@@ -1277,6 +1277,69 @@ function updatePackDisplay() {
   }
 }
 
+/* ---------- Pack loot pool (See All Cards button in the pack menu) ----------
+
+// Per-card chance to appear in a pack: a draw first rolls a rarity
+// (pack weight / 100), then picks one of the cards of that rarity in the
+// pack's pool (1 / count of that rarity), then rolls that card's edition
+// (edition weight / 100; Standard = the remaining %).
+function packCardChance(pack, card) {
+  if (!pack) return 0;
+  const weights = packRarityWeights(pack);
+  const rarityW = weights[card.rarity] || 0;
+  if (rarityW <= 0) return 0;
+  const pool = resolvePackPool(pack);
+  let n = 0;
+  for (const c of pool) if (c.rarity === card.rarity) n++;
+  if (n <= 0) return 0;
+  let edW;
+  if (card.edition && EDITIONS[card.edition]) edW = EDITIONS[card.edition].weight;
+  else {
+    let totalEd = 0;
+    for (const name of EDITION_ORDER) if (EDITIONS[name]) totalEd += EDITIONS[name].weight;
+    edW = 100 - totalEd;
+  }
+  if (!(edW > 0)) return 0;
+  return (rarityW * edW) / (100 * n);
+}
+
+// Open the pack's loot pool popup: every card the pack can draw from
+// (the pack's resolved pool), sorted by rarity rank, with name, rarity,
+// edition and this card's chance to appear in that pack.
+function openPackPoolModal(pack) {
+  const modal = $('#pack-pool-modal');
+  if (!modal) return;
+  const list = $('#pack-pool-list');
+  if (!list) return;
+  const target = pack || currentPack();
+  const cards = resolvePackPool(target);
+  const sorted = cards.slice().sort((a, b) =>
+    ((RARITY_RANK[a.rarity] ?? 99) - (RARITY_RANK[b.rarity] ?? 99)) || a.name.localeCompare(b.name));
+  let html = '';
+  for (const c of sorted) {
+    const chance = packCardChance(target, c);
+    const color = (RARITIES[c.rarity] && RARITIES[c.rarity].color) || '#a3a3a3';
+    html += `<div class="pack-pool-card ${rarityClass(c.rarity)}" style="border-color:${color}">
+      ${cardArtHtml(c.rarity, c.type, c.img)}
+      ${editionBadgeHtml(c.edition)}
+      <div class="card-name">${escapeHtml(c.name)}</div>
+      <div class="card-type">${escapeHtml(c.type || '')}${c.edition ? ' · ' + escapeHtml(c.edition) : ''}</div>
+      <div class="pack-pool-chance">${chance > 0 ? formatPct(chance) : '—'}</div>
+    </div>`;
+  }
+  const titleEl = $('#pack-pool-title');
+  if (titleEl) titleEl.textContent = `${target && target.name ? target.name : 'Pack'} Loot Pool`;
+  const noteEl = $('#pack-pool-note');
+  if (noteEl) noteEl.textContent = `${cards.length} card${cards.length === 1 ? '' : 's'} in this pack's loot pool`;
+  list.innerHTML = html || '<p class="account-note">No cards in the pool.</p>';
+  modal.style.display = 'flex';
+}
+
+function closePackPoolModal() {
+  const modal = $('#pack-pool-modal');
+  if (modal) modal.style.display = 'none';
+}
+
 // Pack artwork: the pack's own image (admin-set URL) if present, otherwise a
 // built-in placeholder booster illustration (replace by setting pack.img later).
 function packArtHtml(pack) {
@@ -3903,6 +3966,13 @@ function init() {
   $('#pack-prev').addEventListener('click', () => switchPack(-1));
   $('#pack-next').addEventListener('click', () => switchPack(1));
 
+  // See All Cards in the pack menu -> this pack's loot pool popup
+  $('#pack-see-all-btn').addEventListener('click', () => openPackPoolModal(currentPack()));
+  const packPoolClose = $('#pack-pool-close-btn');
+  if (packPoolClose) packPoolClose.addEventListener('click', closePackPoolModal);
+  const packPoolModal = $('#pack-pool-modal');
+  if (packPoolModal) packPoolModal.addEventListener('click', (e) => { if (e.target === packPoolModal) closePackPoolModal(); });
+
   // Passive gem regeneration: 1 gem every 10 seconds (works online & offline)
   setInterval(regenerateGems, REGEN_INTERVAL_MS);
   setInterval(updateRegenTimer, 1000);
@@ -3962,6 +4032,7 @@ function init() {
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && $('#sell-confirm-modal').style.display !== 'none') closeSellConfirm();
     else if (e.key === 'Escape' && $('#player-profile-modal').style.display !== 'none') closePlayerProfile();
+    else if (e.key === 'Escape' && $('#pack-pool-modal').style.display !== 'none') closePackPoolModal();
   });
 
   const sortSelect = $('#sort-select');
