@@ -1,0 +1,4 @@
+init result: 999
+bottomLate typeof: function
+topEarly typeof: function
+sandbox keys: [ 'topEarly', 'bottomLate', 'init' ]

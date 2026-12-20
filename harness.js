@@ -58,5 +58,13 @@ try {
   console.log('BOOT_COMPLETED_NO_THROW');
 } catch (e) {
   console.log('BOOT_THREW: ' + (e && e.stack ? e.stack.split('\n').slice(0, 8).join('\n') : e));
+  try {
+    const names = ['updatePackDisplay','packCardChance','openPackPoolModal','closePackPoolModal','packArtHtml','renderPackArt','cardArtHtml','editionBadgeHtml','renderCardFront','makeFlipCard','showToast','renderCollection','renderRecentPulls','renderSignedMenu','escapeHtml','rarityClass','formatPct','init','openPacks'];
+    const expr = '[' + names.map(n => 'typeof ' + n).join(',') + ']';
+    const vals = vm.runInContext(expr, sandbox);
+    const probe = {};
+    names.forEach((n, i) => probe[n] = vals[i]);
+    console.log('PROBE ' + JSON.stringify(probe));
+  } catch (pe) { console.log('PROBE_ERR ' + pe); }
 }
 process.exit(0);
