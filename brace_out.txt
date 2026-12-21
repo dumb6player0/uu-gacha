@@ -1,2 +1,0 @@
-Final brace depth: 0
-Region lines 1279-1363 brace delta: 0 (should be 0 if balanced)

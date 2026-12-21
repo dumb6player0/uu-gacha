@@ -1,9 +1,0 @@
-BOOT_THREW: script.js:1230
-  renderPackArt(pack);
-  ^
-
-ReferenceError: renderPackArt is not defined
-    at updatePackDisplay (script.js:1230:3)
-    at renderHeader (script.js:1188:3)
-    at init (script.js:3803:3)
-PROBE {"updatePackDisplay":"function","packCardChance":"undefined","openPackPoolModal":"undefined","closePackPoolModal":"undefined","packArtHtml":"undefined","renderPackArt":"undefined","cardArtHtml":"undefined","editionBadgeHtml":"undefined","renderCardFront":"undefined","makeFlipCard":"undefined","showToast":"function","renderCollection":"function","renderRecentPulls":"function","renderSignedMenu":"function","escapeHtml":"function","rarityClass":"function","formatPct":"function","init":"function","openPacks":"function"}

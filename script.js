@@ -1277,7 +1277,7 @@ function updatePackDisplay() {
   }
 }
 
-/* ---------- Pack loot pool (See All Cards button in the pack menu) ----------
+/* ---------- Pack loot pool (See All Cards button in the pack menu) ---------- */
 
 // Per-card chance to appear in a pack: a draw first rolls a rarity
 // (pack weight / 100), then picks one of the cards of that rarity in the
