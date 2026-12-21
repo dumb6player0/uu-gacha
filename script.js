@@ -2293,7 +2293,7 @@ function getOwnedVariants() {
 let tradeOffering = [], tradeWanting = [];
 
 function renderTradePicker(pickerId, cards) {
-  const el = $(pickerId);
+  const el = document.getElementById(pickerId);
   if (!el) return;
   const variants = getOwnedVariants();
   const already = new Set(cards.map(c => c.name + '|' + c.edition));
