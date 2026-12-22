@@ -1572,8 +1572,10 @@ async function refreshDiscordOAuth(state) {
   renderAccountManager();
   renderProfileSection(); // fill the profile page too (its nav happens after refreshDiscordOAuth)
   handlePendingInviteLink(); // stash an invite inviter (if arriving via #invite=) for the callback
+  // Stash any pending friend-link id even when not signed in yet; the function
+  // completes the add automatically once Discord sign-in is detected below.
+  handlePendingFriendLink();
   if (available && discordOAuthUser) {
-    handlePendingFriendLink(); // complete a friend-link add, if any
     checkInviteJoinedToast();  // "You joined via @X's invite!" after a first-ever sign-in
   }
 }
@@ -1686,9 +1688,9 @@ function renderFriends() {
   locked.style.display = 'none';
   content.style.display = '';
   const linkInput = $('#friend-link-input');
-  if (linkInput) linkInput.value = `${location.origin}/#friend=${user.id}`;
+  if (linkInput) linkInput.value = `${location.href.split('#')[0]}#friend=${user.id}`;
   const inviteInput = $('#invite-link-input');
-  if (inviteInput) inviteInput.value = `${location.origin}/#invite=${user.id}`;
+  if (inviteInput) inviteInput.value = `${location.href.split('#')[0]}#invite=${user.id}`;
   const list = $('#friends-list');
   if (!list) return;
   if (discordFriends === null) { list.innerHTML = '<p class="account-note">Loading friends…</p>'; return; }
