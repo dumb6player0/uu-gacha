@@ -1,4 +1,4 @@
-﻿/* Minecraft font (dafont.com/minecraft.font, by Craftron Gaming) â€” bundled locally.
+﻿/* Minecraft font (dafont.com/minecraft.font, by Craftron Gaming) - bundled locally.
    Characters the font lacks (emoji, some symbols) fall back to the system font. */
 @font-face {
   font-family: 'Minecraft';
@@ -40,7 +40,7 @@ html, body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Form controls don't inherit the page font by default â€” make every bit of
+/* Form controls don't inherit the page font by default - make every bit of
    text in the game use Minecraft, including buttons, inputs and selects. */
 button, input, select, textarea { font-family: inherit; }
 
@@ -362,7 +362,7 @@ main { display: grid; gap: 32px; padding-top: 96px; }
   justify-content: center;
 }
 @media (max-width: 700px) {
-  /* Narrow screens: stack — image on top (smaller), info below */
+  /* Narrow screens: stack - image on top (smaller), info below */
   .pack-layout { flex-direction: column; align-items: center; gap: 14px; }
   .pack-info { width: 100%; }
   .pack-art img { height: 220px; }
@@ -1173,7 +1173,7 @@ body.reveal-active #reveal-page { padding-top: 28px; }
   align-items: center;
 }
 .profile-right .profile-best-title { align-self: flex-start; }
-/* Discord/Friends panel below the profile info (same page) — full width,
+/* Discord/Friends panel below the profile info (same page) - full width,
    same width as the profile info above it (higher specificity than
    .account-dialog's own width/height rules further down the file) */
 .profile-dialog .profile-discord {

@@ -1,5 +1,5 @@
 /* ======================================================================
-   Gacha Card Collector — self-contained game logic
+   Gacha Card Collector - self-contained game logic
    - No external assets: card art is generated inline (SVG icons)
    - Progress (gems + collection) is saved to localStorage
    - Gems regenerate passively: 1 every 10 seconds, capped at GEM_CAP
@@ -9,7 +9,7 @@
 const STARTER_GEMS = 500;
 const PACK_COST = 100;
 const PACK_SIZE = 5;
-const BULK_MIN = 1;            // min packs for bulk open (no hard max — limited only by your gems)
+const BULK_MIN = 1;            // min packs for bulk open (no hard max - limited only by your gems)
 const BULK_DEFAULT = 5;
 const GEM_CAP = 5000;
 const REGEN_INTERVAL_MS = 10000; // 1 gem every 10 seconds
@@ -136,7 +136,7 @@ function loadPacks() {
           changed = true;
         }
       });
-      // v9: Daily Pack first (stable — all other packs keep their order).
+      // v9: Daily Pack first (stable - all other packs keep their order).
       // Runs after the re-add loop above so a re-added Daily also lands first;
       // selection is restored by id just below.
       const dailyIdx = packs.findIndex(p => p.id === 'daily');
@@ -205,7 +205,7 @@ function rollEdition() {
    Resolves true = keep Signed, false = downgrade to Golden.
    Fallbacks: backend unreachable/asleep (network error, timeout, 5xx) keeps
    Signed (offline play isn't punished); backend reachable but the player is
-   not Discord-linked (401) downgrades — link Discord to roll Signed cards. */
+   not Discord-linked (401) downgrades - link Discord to roll Signed cards. */
 async function claimSignedCopy(cardId) {
   try {
     const ctl = new AbortController();
@@ -372,7 +372,7 @@ const CARD_DB = [
   { name: 'Blink Step',         type: 'Spell',     rarity: 'Uncommon', flavor: 'Here. Gone. Behind you.' },
   { name: 'Healing Breeze',     type: 'Spell',     rarity: 'Uncommon', flavor: 'Smells of rain and mint.' },
   // Uncommon (Item)
-  { name: 'Smoke Bomb',         type: 'Item',      rarity: 'Uncommon', flavor: 'Now you see me…' },
+  { name: 'Smoke Bomb',         type: 'Item',      rarity: 'Uncommon', flavor: 'Now you see me...' },
   { name: 'Grappling Hook',     type: 'Item',      rarity: 'Uncommon', flavor: 'Up and over, always.' },
   { name: 'Lockpick Set',       type: 'Item',      rarity: 'Uncommon', flavor: 'Opens doors and minds.' },
   { name: 'Elixir of Swiftness', type: 'Item',     rarity: 'Uncommon', flavor: 'Tastes like running downhill.' },
@@ -850,7 +850,7 @@ function renderCollection(filter) {
         ${cardArtHtml(card.rarity, card.type, card.img)}
         ${editionBadgeHtml(card.edition)}
         <div class="card-name">${escapeHtml(card.name)}</div>
-        <div class="card-type">${card.type} <span style="opacity:0.7;">×${count}</span></div>
+        <div class="card-type">${card.type} <span style="opacity:0.7;">x${count}</span></div>
       `;
       item.addEventListener('click', () => openCardDetail(card, count));
       grid.appendChild(item);
@@ -873,7 +873,7 @@ function renderCollection(filter) {
 const RECENT_PULLS_LIMIT = 10;
 
 function timeAgoLabel(ts) {
-  if (!ts || isNaN(ts)) return '—';
+  if (!ts || isNaN(ts)) return '-';
   const s = Math.max(0, Math.floor((Date.now() - ts) / 1000));
   if (s < 60) return 'just now';
   const m = Math.floor(s / 60);
@@ -892,7 +892,7 @@ function renderRecentPulls() {
     .sort((a, b) => (b.pulledAt || 0) - (a.pulledAt || 0))
     .slice(0, RECENT_PULLS_LIMIT);
   if (!recent.length) {
-    list.innerHTML = '<p class="account-note">No pulls yet — open a pack!</p>';
+    list.innerHTML = '<p class="account-note">No pulls yet - open a pack!</p>';
     return;
   }
   list.innerHTML = recent.map(c => `
@@ -908,7 +908,7 @@ function renderRecentPulls() {
 
 /* ---------- Signed showcase (main menu, between packs and recent pulls) ----------
    Shows one card at a time that still has Signed stock > 0 on the server,
-   with ‹ › to browse. Stock comes from the same signedStockCache the
+   with < > to browse. Stock comes from the same signedStockCache the
    Admin page uses; refreshSignedMenu() re-fetches it from the backend. */
 let signedMenuIndex = 0;
 
@@ -945,7 +945,7 @@ function renderSignedMenu() {
         ${cardArtHtml(card.rarity, card.type, card.img)}
         ${editionBadgeHtml('Signed')}
         <div class="card-name">${escapeHtml(card.name)}</div>
-        <div class="card-type">${escapeHtml(card.type)} · ${escapeHtml(card.rarity)}</div>
+        <div class="card-type">${escapeHtml(card.type)} | ${escapeHtml(card.rarity)}</div>
       </div>
       <div class="signed-copies-left">${stock} cop${stock === 1 ? 'y' : 'ies'} left</div>
     </div>`).join('')}</div>`;
@@ -972,7 +972,7 @@ function stepSignedMenu(delta) {
 
 /* ---------- Card detail popup ---------- */
 function formatPct(n) {
-  if (n == null || isNaN(n)) return '—';
+  if (n == null || isNaN(n)) return '-';
   if (n === 0) return '0%';
   // >= 0.1%: 2 decimal places. Smaller: 2 significant figures, so tiny
   // chances (e.g. a specific Mythic at ~0.00033%) don't round away to 0%.
@@ -984,11 +984,11 @@ function formatPulledDate(ts) {
   if (!ts) return 'Before tracking';
   const d = new Date(ts);
   return isNaN(d) ? 'Before tracking' : d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
-    + ' · ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+    + ' | ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 }
 function rarityChanceLabel(card) {
   const r = RARITIES[card.rarity];
-  return r ? formatPct(r.weight) : '—';
+  return r ? formatPct(r.weight) : '-';
 }
 function editionChanceLabel(edition) {
   if (!edition) return 'None';
@@ -996,8 +996,8 @@ function editionChanceLabel(edition) {
   return e ? `${edition} (${formatPct(e.weight)})` : edition;
 }
 // Chance of pulling THIS specific card (per single card draw):
-//   (rarity chance / number of cards of that rarity in the pool) × edition chance
-// No edition = (100 − total edition %) chance.
+//   (rarity chance / number of cards of that rarity in the pool) x edition chance
+// No edition = (100 - total edition %) chance.
 function specificCardChance(card, pack) {
   const r = RARITIES[card.rarity];
   if (!r) return null;
@@ -1045,21 +1045,21 @@ function openCardDetail(card, count) {
   }
   const n = typeof count === 'number' ? count : copies.length;
   const dateText = first && last && first !== last
-    ? `${formatPulledDate(first)} → ${formatPulledDate(last)}`
+    ? `${formatPulledDate(first)} -> ${formatPulledDate(last)}`
     : formatPulledDate(last);
   infoEl.innerHTML = `
     <h2 class="detail-name">${escapeHtml(card.name)}</h2>
-    <div class="detail-sub">${card.type} · ${card.rarity} · Owns ×${n}</div>
+    <div class="detail-sub">${card.type} | ${card.rarity} | Owns x${n}</div>
     <dl class="detail-list">
-      <dt>Rarity</dt><dd><span style="color:${r.color};font-weight:800;">${card.rarity}</span> — ${formatPct(specificCardChance(card))} chance per card</dd>
+      <dt>Rarity</dt><dd><span style="color:${r.color};font-weight:800;">${card.rarity}</span> - ${formatPct(specificCardChance(card))} chance per card</dd>
       <dt>Edition</dt><dd>${editionChanceLabel(card.edition)}</dd>
-      <dt>Flavor</dt><dd class="detail-flavor">${escapeHtml(card.flavor || '—')}</dd>
+      <dt>Flavor</dt><dd class="detail-flavor">${escapeHtml(card.flavor || '-')}</dd>
       <dt>Date pulled</dt><dd>${dateText}</dd>
       <dt>Sell value</dt><dd>${sellValue(card)} ${GEM_ICON}</dd>
     </dl>
     <div class="detail-sell-row">
-      <button class="btn sell-btn" id="detail-sell-btn">Sell 1 copy · +${sellValue(card)} ${GEM_ICON}</button>
-      <span class="detail-sell-value">Selling removes one copy from your collection. ${n > 1 ? `You own ×${n}.` : 'This is your only copy!'}</span>
+      <button class="btn sell-btn" id="detail-sell-btn">Sell 1 copy | +${sellValue(card)} ${GEM_ICON}</button>
+      <span class="detail-sell-value">Selling removes one copy from your collection. ${n > 1 ? `You own x${n}.` : 'This is your only copy!'}</span>
     </div>`;
   modal.style.display = 'flex';
 }
@@ -1089,7 +1089,7 @@ function sellCardFromDetail() {
   save(); // persists + re-renders header (gems / pack buttons)
   renderCollection(activeFilter);
   showToast(`Sold ${card.name}${card.edition ? ' (' + card.edition + ')' : ''} for +${value} {gem}`, 'success');
-  // A copy may still remain — reopen the popup so the count/value refresh;
+  // A copy may still remain - reopen the popup so the count/value refresh;
   // if that was the last copy, just close.
   const remaining = state.collection.filter(c => c.name === card.name && (c.edition || '') === (card.edition || '')).length;
   if (remaining > 0) openCardDetail(card, remaining);
@@ -1170,7 +1170,7 @@ function renderHeader() {
   const pct = totalCards > 0 ? (unique / totalCards) * 100 : 0;
   const pctText = `${Math.round(pct * 10) / 10}%`;
   const progressText = $('#collection-progress-text');
-  if (progressText) progressText.textContent = `${pctText} · ${unique} of ${totalCards} cards`;
+  if (progressText) progressText.textContent = `${pctText} | ${unique} of ${totalCards} cards`;
   const progressFill = $('#collection-progress-fill');
   if (progressFill) progressFill.style.width = `${Math.min(100, pct)}%`;
   const progressBar = $('#collection-progress-bar');
@@ -1323,8 +1323,8 @@ function openPackPoolModal(pack) {
       ${cardArtHtml(c.rarity, c.type, c.img)}
       ${editionBadgeHtml(c.edition)}
       <div class="card-name">${escapeHtml(c.name)}</div>
-      <div class="card-type">${escapeHtml(c.type || '')}${c.edition ? ' · ' + escapeHtml(c.edition) : ''}</div>
-      <div class="pack-pool-chance">${chance > 0 ? formatPct(chance) : '—'}</div>
+      <div class="card-type">${escapeHtml(c.type || '')}${c.edition ? ' | ' + escapeHtml(c.edition) : ''}</div>
+      <div class="pack-pool-chance">${chance > 0 ? formatPct(chance) : '-'}</div>
     </div>`;
   }
   const titleEl = $('#pack-pool-title');
@@ -1424,7 +1424,7 @@ function showToast(message, kind) {
 }
 
 /* ---------- Persistence & gem regeneration ---------- */
-// Save store shape (single silent profile — the old multi-account UI was
+// Save store shape (single silent profile - the old multi-account UI was
 // removed; Discord linking is the only account feature now):
 //   { activeId, accounts: [ { id, name, state: { ...game state } } ] }
 let accountsStore = null;
@@ -1442,9 +1442,9 @@ function defaultGameState() {
     discordAvatar: '',
     totalPacksOpened: 0, // profile-menu stat (counts from this update on)
     playTimeMs: 0,       // profile-menu stat (accumulated session stretches)
-    unlockedAchievements: {}, // { achievementId: unlockTimestamp } — permanent once earned
+    unlockedAchievements: {}, // { achievementId: unlockTimestamp } - permanent once earned
     equippedAchievements: [], // 1 tag id shown on profile/leaderboard (MAX_EQUIPPED_ACHIEVEMENTS)
-    packsOpenedById: {}, // { packId: count } — per-pack open counters (achievements)
+    packsOpenedById: {}, // { packId: count } - per-pack open counters (achievements)
     totalCardsSold: 0, // cards sold by the player (achievements)
     totalGemsFromSelling: 0, // lifetime gems earned from selling (achievements)
     totalInvitesRewarded: 0, // invite rewards claimed (500 gems each) (achievements)
@@ -1559,7 +1559,7 @@ async function refreshDiscordOAuth(state) {
     }
     // Re-submit my spot on the global board the first time a Discord login
     // is detected this session. This restores my entry after the Render
-    // free tier (ephemeral disk) wiped leaderboard.json on a redeploy —
+    // free tier (ephemeral disk) wiped leaderboard.json on a redeploy -
     // the profile/leaderboard pages would re-submit anyway, but this makes
     // the board repopulate as soon as the player loads any page.
     if (discordOAuthUser.id !== lastProbedDiscordUserId) {
@@ -1626,22 +1626,22 @@ function renderAccountManager() {
     if (user) {
       profile.innerHTML = `<div class="discord-profile-pod"><img class="discord-profile-avatar" src="${escapeHtml(avatar)}" alt="" onerror="this.remove()" /><div><div class="discord-profile-name">@${escapeHtml(user.username)}</div><div class="discord-profile-sub">Linked &amp; verified</div></div></div>`;
     } else if (d) {
-      profile.innerHTML = `<div class="discord-profile-pod"><span class="discord-profile-avatar discord-profile-avatar--fallback">?</span><div><div class="discord-profile-name">@${escapeHtml(d)}</div><div class="discord-profile-sub">Linked (not verified — sign in to verify)</div></div></div>`;
+      profile.innerHTML = `<div class="discord-profile-pod"><span class="discord-profile-avatar discord-profile-avatar--fallback">?</span><div><div class="discord-profile-name">@${escapeHtml(d)}</div><div class="discord-profile-sub">Linked (not verified - sign in to verify)</div></div></div>`;
     } else {
       profile.innerHTML = '';
     }
   }
   if (status) {
     if (user) {
-      status.textContent = 'Signed in with Discord — this profile is verified.';
+      status.textContent = 'Signed in with Discord - this profile is verified.';
     } else if (d) {
       status.textContent = discordOAuthAvailable === false
         ? `Linked: @${d} (Discord server not reachable right now).`
-        : `Linked previously as @${d} but not signed in right now — use "Link with Discord" to re-verify.`;
+        : `Linked previously as @${d} but not signed in right now - use "Link with Discord" to re-verify.`;
     } else if (discordOAuthAvailable === false) {
       status.textContent = 'Discord server is not reachable. Start it with: node discord-server.js (see DISCORD_SETUP.md), then reload this page.';
     } else {
-      status.textContent = 'Not linked yet — click "Link with Discord" to sign in and verify ownership.';
+      status.textContent = 'Not linked yet - click "Link with Discord" to sign in and verify ownership.';
     }
   }
   if (linkBtn) linkBtn.style.display = user ? 'none' : '';
@@ -1681,7 +1681,7 @@ function renderFriends() {
     locked.style.display = '';
     locked.textContent = discordOAuthAvailable === false
       ? 'Friends need the Discord server running (node discord-server.js) and a linked Discord account.'
-      : 'Link your Discord account to use friends — then you can send a friend link and build your list.';
+      : 'Link your Discord account to use friends - then you can send a friend link and build your list.';
     content.style.display = 'none';
     return;
   }
@@ -1693,8 +1693,8 @@ function renderFriends() {
   if (inviteInput) inviteInput.value = `${location.href.split('#')[0]}#invite=${user.id}`;
   const list = $('#friends-list');
   if (!list) return;
-  if (discordFriends === null) { list.innerHTML = '<p class="account-note">Loading friends…</p>'; return; }
-  if (!discordFriends.length) { list.innerHTML = '<p class="account-note">No friends yet — send your link above!</p>'; return; }
+  if (discordFriends === null) { list.innerHTML = '<p class="account-note">Loading friends...</p>'; return; }
+  if (!discordFriends.length) { list.innerHTML = '<p class="account-note">No friends yet - send your link above!</p>'; return; }
   list.innerHTML = '';
   discordFriends.forEach(f => {
     const row = document.createElement('div');
@@ -1764,7 +1764,7 @@ async function handlePendingFriendLink() {
     }
     history.replaceState(null, '', location.pathname + '#accounts');
   }
-  if (!discordOAuthUser) return; // not linked yet — pending id stays for after sign-in
+  if (!discordOAuthUser) return; // not linked yet - pending id stays for after sign-in
   let friendId = '';
   try { friendId = ((localStorage.getItem(PENDING_FRIEND_KEY) || '')).trim(); } catch (e) { /* ignore */ }
   if (!/^\d{17,20}$/.test(friendId)) return;
@@ -1776,7 +1776,7 @@ async function handlePendingFriendLink() {
     clearPendingFriend();
   } else if (data && data.error === 'unknown_user') {
     clearPendingFriend();
-    showToast('That friend link is not recognized yet — the sender needs to open their own link once, then it will work.', 'warn');
+    showToast('That friend link is not recognized yet - the sender needs to open their own link once, then it will work.', 'warn');
   }
   // other errors (network etc.): keep the pending id and retry next page load
 }
@@ -1801,12 +1801,12 @@ async function handlePendingInviteLink() {
   }
   try {
     await fetch(`${DISCORD_API_BASE}/api/discord/invite/pending?inviter=${m[1]}`, { credentials: 'include' });
-  } catch (e) { /* server unreachable — nothing to register */ }
+  } catch (e) { /* server unreachable - nothing to register */ }
 }
 
 async function checkInviteJoinedToast() {
   // Hosted backend (backend on another domain): the server passes the
-  // inviter id as ?invite_joined=… because the game origin can't read
+  // inviter id as ?invite_joined=... because the game origin can't read
   // cookies set on the backend domain. Local same-origin play uses the
   // readable cookie instead.
   const param = new URLSearchParams(location.search).get('invite_joined');
@@ -1930,7 +1930,7 @@ function renderBestPulls() {
   if (prevBtn) prevBtn.style.display = showNav ? '' : 'none';
   if (nextBtn) nextBtn.style.display = showNav ? '' : 'none';
   if (!entries.length) {
-    wrap.innerHTML = '<p class="account-note">No pulls yet — open a pack!</p>';
+    wrap.innerHTML = '<p class="account-note">No pulls yet - open a pack!</p>';
     if (counter) counter.textContent = '';
     profileBestIndex = 0;
     return;
@@ -1942,7 +1942,7 @@ function renderBestPulls() {
       ${cardArtHtml(card.rarity, card.type, card.img)}
       ${editionBadgeHtml(card.edition)}
       <div class="card-name">${escapeHtml(card.name)}</div>
-      <div class="card-type">${escapeHtml(card.type)} · ${escapeHtml(card.rarity)} <span style="opacity:0.7;">×${count}</span></div>
+      <div class="card-type">${escapeHtml(card.type)} | ${escapeHtml(card.rarity)} <span style="opacity:0.7;">x${count}</span></div>
     </div>`).join('');
   wrap.querySelectorAll('.profile-best-card').forEach(el => {
     el.addEventListener('click', () => {
@@ -2302,12 +2302,12 @@ function renderTradePicker(pickerId, cards) {
   let html = '<div class="trade-picker-row"><select class="trade-picker-select" id="picker-select-' + pickerId + '">';
   for (const v of variants) {
     const disabled = already.has(v.name + '|' + v.edition);
-    html += `<option value="${escapeHtml(v.name)}||${escapeHtml(v.edition)}" ${disabled ? 'disabled' : ''}>${escapeHtml(v.name)} ${v.edition ? '(' + escapeHtml(v.edition) + ')' : ''} ×${v.count}</option>`;
+    html += `<option value="${escapeHtml(v.name)}||${escapeHtml(v.edition)}" ${disabled ? 'disabled' : ''}>${escapeHtml(v.name)} ${v.edition ? '(' + escapeHtml(v.edition) + ')' : ''} x${v.count}</option>`;
   }
   html += '</select> <input type="number" id="picker-qty-' + pickerId + '" min="1" value="1" style="width:44px" /> <button class="btn btn-outline trade-picker-add" id="picker-add-' + pickerId + '">Add</button></div>';
   html += '<div class="trade-selected">';
   for (const c of cards) {
-    html += `<span class="trade-chip">${escapeHtml(c.name)}${c.edition ? ' (' + escapeHtml(c.edition) + ')' : ''} <button class="trade-chip-rem" data-name="${escapeHtml(c.name)}" data-edition="${escapeHtml(c.edition || '')}">×</button></span>`;
+    html += `<span class="trade-chip">${escapeHtml(c.name)}${c.edition ? ' (' + escapeHtml(c.edition) + ')' : ''} <button class="trade-chip-rem" data-name="${escapeHtml(c.name)}" data-edition="${escapeHtml(c.edition || '')}">x</button></span>`;
   }
   html += '</div>';
   el.innerHTML = html;
@@ -2346,7 +2346,7 @@ async function fetchTrades() {
     trades = (await r.json()).trades || [];
   } catch (e) {
     trades = [];
-    list.innerHTML = '<p class="account-note">Could not reach the trading server right now — try again in a bit.</p>';
+    list.innerHTML = '<p class="account-note">Could not reach the trading server right now - try again in a bit.</p>';
     return;
   }
   renderTrades();
@@ -2397,7 +2397,7 @@ function renderTrades() {
       </div>
       <div class="trade-sides">
         <div class="trade-side"><div class="trade-side-label">Offering</div>${cardsHtml('offering')}</div>
-        <div class="trade-arrow">⇄</div>
+        <div class="trade-arrow"><-></div>
         <div class="trade-side"><div class="trade-side-label">Wanting</div>${cardsHtml('wanting')}</div>
       </div>
       <div class="trade-actions">${actions}</div>
@@ -2454,7 +2454,7 @@ async function openTradeRespond(tradeId) {
   const content = $('#trade-respond-content');
   const modal = $('#trade-respond-modal');
   const render = () => {
-    const chips = responderSel.map(c => `<span class="trade-chip">${escapeHtml(c.name)}${c.edition ? ' (' + escapeHtml(c.edition) + ')' : ''} <button class="trade-chip-rem" data-name="${escapeHtml(c.name)}" data-edition="${escapeHtml(c.edition || '')}">×</button></span>`).join('');
+    const chips = responderSel.map(c => `<span class="trade-chip">${escapeHtml(c.name)}${c.edition ? ' (' + escapeHtml(c.edition) + ')' : ''} <button class="trade-chip-rem" data-name="${escapeHtml(c.name)}" data-edition="${escapeHtml(c.edition || '')}">x</button></span>`).join('');
     content.innerHTML = `
       <div class="trade-respond-header">
         <div class="trade-respond-poster">From @${escapeHtml(t.posterName || 'player')}</div>
@@ -2462,7 +2462,7 @@ async function openTradeRespond(tradeId) {
       </div>
       <div class="trade-sides">
         <div class="trade-side"><div class="trade-side-label">They Offer</div>${(t.offering || []).map(c => `<div class="trade-card-small ${rarityClass(c.rarity)}" style="border-color:${RARITIES[c.rarity] ? RARITIES[c.rarity].color : ''}">${tradeCardImg(c)}${c.edition ? `<span class="trade-edition-badge ed-${c.edition.toLowerCase()}">${escapeHtml(c.edition)}</span>` : ''}<div class="trade-card-name">${escapeHtml(c.name)}</div></div>`).join('') || '<span class="trade-empty">none</span>'}</div>
-        <div class="trade-arrow">⇄</div>
+        <div class="trade-arrow"><-></div>
         <div class="trade-side"><div class="trade-side-label">They Want</div>${(t.wanting || []).map(c => `<div class="trade-card-small ${rarityClass(c.rarity)}" style="border-color:${RARITIES[c.rarity] ? RARITIES[c.rarity].color : ''}">${tradeCardImg(c)}${c.edition ? `<span class="trade-edition-badge ed-${c.edition.toLowerCase()}">${escapeHtml(c.edition)}</span>` : ''}<div class="trade-card-name">${escapeHtml(c.name)}</div></div>`).join('') || '<span class="trade-empty">none</span>'}</div>
       </div>
       <div class="trade-respond-pick">
@@ -2487,7 +2487,7 @@ async function openTradeRespond(tradeId) {
         const d = await r.json().catch(() => ({}));
         if (!r.ok) { showToast(d.error || 'Could not propose trade.', 'warn'); return; }
         closeTradeRespondModal();
-        showToast('Trade proposed — waiting for them to confirm.', 'success');
+        showToast('Trade proposed - waiting for them to confirm.', 'success');
         fetchTrades();
       } catch (e) { showToast('Could not reach the trading server.', 'warn'); }
     };
@@ -2523,7 +2523,7 @@ function applyTradeLocally(tradeId) {
   for (const c of iGet) state.collection.push({ ...c, pulledAt: Date.now() });
   save();
   renderCollection();
-  showToast('Trade completed — cards swapped!', 'success');
+  showToast('Trade completed - cards swapped!', 'success');
 }
 
 /* wire trades UI */
@@ -2595,11 +2595,11 @@ async function renderLeaderboard() {
     if (!r.ok) throw new Error('bad status');
     entries = ((await r.json()).leaderboard) || [];
   } catch (e) {
-    list.innerHTML = '<p class="account-note">Could not reach the Discord server right now — try again in a bit (it wakes up on first request).</p>';
+    list.innerHTML = '<p class="account-note">Could not reach the Discord server right now - try again in a bit (it wakes up on first request).</p>';
     return;
   }
   if (!entries.length) {
-    list.innerHTML = '<p class="account-note">No players ranked yet — link Discord and open this page to claim the first spot!</p>';
+    list.innerHTML = '<p class="account-note">No players ranked yet - link Discord and open this page to claim the first spot!</p>';
     return;
   }
   const myId = discordOAuthUser ? discordOAuthUser.id : '';
@@ -2628,7 +2628,7 @@ async function renderLeaderboard() {
         ${editionBadgeHtml(e.best.edition || undefined)}
       </div>
       <div class="leaderboard-best-name">${escapeHtml(e.best.name)}</div>
-      <div class="leaderboard-best-sub">${escapeHtml(e.best.rarity)}${e.best.edition ? ' · ' + escapeHtml(e.best.edition) : ''}</div>`
+      <div class="leaderboard-best-sub">${escapeHtml(e.best.rarity)}${e.best.edition ? ' | ' + escapeHtml(e.best.edition) : ''}</div>`
       : '<div class="leaderboard-best-none">No pulls yet</div>';
     const tagsRaw = achievementTagsHtml(e.achievements);
     const tagsHtml = tagsRaw ? `<div class="leaderboard-tags">${tagsRaw}</div>` : '';
@@ -2655,7 +2655,7 @@ async function openLeaderboard() {
   history.replaceState(null, '', location.pathname + location.search + '#leaderboard');
   window.scrollTo(0, 0);
   const list = $('#leaderboard-list');
-  if (list) list.innerHTML = '<p class="account-note">Loading…</p>';
+  if (list) list.innerHTML = '<p class="account-note">Loading...</p>';
   await refreshDiscordOAuth(state); // know who's signed in (and sync the pod)
   if (discordOAuthUser) await submitLeaderboardStats(); // claim/update my spot first
   await renderLeaderboard();
@@ -2692,7 +2692,7 @@ function renderPlayerProfile(p) {
           ${cardArtHtml(p.best.rarity, p.best.type, p.best.img)}
           ${editionBadgeHtml(p.best.edition || undefined)}
           <div class="card-name">${escapeHtml(p.best.name)}</div>
-          <div class="card-type">${escapeHtml(p.best.type || '')} · ${escapeHtml(p.best.rarity)}</div>
+          <div class="card-type">${escapeHtml(p.best.type || '')} | ${escapeHtml(p.best.rarity)}</div>
         </div>
       </div>`
     : '<p class="player-profile-best-none">No pulls yet</p>';
@@ -2731,7 +2731,7 @@ function renderPlayerProfile(p) {
   if (addFriendBtn && viewer && !isSelf && !isFriend) {
     addFriendBtn.addEventListener('click', async () => {
       addFriendBtn.disabled = true;
-      addFriendBtn.textContent = 'Adding…';
+      addFriendBtn.textContent = 'Adding...';
       const data = await addFriendById(p.id, true); // announces via toast; refreshes the friends list + achievements
       if (data && data.friend) {
         renderPlayerProfile(p); // now shows the disabled "Friends" state
@@ -2741,13 +2741,13 @@ function renderPlayerProfile(p) {
         const err = (data && data.error) || '';
         showToast(err === 'not_signed_in' ? 'Link Discord first to add friends.'
           : err === 'unknown_user' ? 'That player could not be found on the server.'
-          : err === 'network' ? 'Could not reach the Discord server right now — try again in a bit.'
+          : err === 'network' ? 'Could not reach the Discord server right now - try again in a bit.'
           : 'Could not add that friend.', 'warn');
       }
     });
   }
   if (viewer && !isSelf && !Array.isArray(discordFriends)) {
-    // Friends list not loaded yet — fetch it, then re-render so the button
+    // Friends list not loaded yet - fetch it, then re-render so the button
     // shows the correct Add Friend / Friends state.
     loadFriends().then(() => {
       const modal = $('#player-profile-modal');
@@ -2763,14 +2763,14 @@ async function openPlayerProfile(userId) {
   const content = $('#player-profile-content');
   if (!modal || !content || !userId) return;
   modal.style.display = 'flex';
-  content.innerHTML = '<p class="account-note">Loading…</p>';
+  content.innerHTML = '<p class="account-note">Loading...</p>';
   let profile = null;
   try {
     const r = await fetch(`${DISCORD_API_BASE}/api/discord/profile/${encodeURIComponent(userId)}`, { credentials: 'include' });
     if (r.ok) profile = (await r.json()).profile;
   } catch (e) { /* fall through to the error message below */ }
   if (!profile) {
-    content.innerHTML = '<p class="account-note">Could not load that profile right now — the Discord server may be waking up, try again in a bit.</p>';
+    content.innerHTML = '<p class="account-note">Could not load that profile right now - the Discord server may be waking up, try again in a bit.</p>';
     return;
   }
   renderPlayerProfile(profile);
@@ -2810,7 +2810,7 @@ function closeCollection() {
    The key lives only in the backend's ADMIN_KEYS env var. Unlocking posts
    the key to /api/discord/admin/verify; on a match the server sets a signed
    httpOnly `admin` cookie (30 days). Nothing admin-related is stored in
-   this browser anymore — the old local password/hash is gone. */
+   this browser anymore - the old local password/hash is gone. */
 let serverAdmin = false;
 
 async function checkServerAdmin() {
@@ -2838,12 +2838,12 @@ async function openAdmin() {
   if (!pwSection || !dashSection) return;
   showView('admin');
   const hint = $('#admin-pw-hint');
-  if (hint && !serverAdmin) hint.textContent = 'Checking with the server…';
+  if (hint && !serverAdmin) hint.textContent = 'Checking with the server...';
   // The server decides: a valid admin cookie from an earlier unlock passes.
   if (await checkServerAdmin()) { showAdminDash(); return; }
   pwSection.style.display = '';
   dashSection.style.display = 'none';
-  if (hint) hint.textContent = 'Enter a server admin key (configured via ADMIN_KEYS on the backend — see DISCORD_SETUP.md).';
+  if (hint) hint.textContent = 'Enter a server admin key (configured via ADMIN_KEYS on the backend - see DISCORD_SETUP.md).';
 }
 function closeAdmin() {
   showView('main');
@@ -2872,11 +2872,11 @@ async function adminAuthSubmit() {
       showAdminDash();
       return;
     }
-    if (r.status === 503) showToast('Server has no ADMIN_KEYS set — add your key on the backend (Render env / .env), then retry.', 'warn');
+    if (r.status === 503) showToast('Server has no ADMIN_KEYS set - add your key on the backend (Render env / .env), then retry.', 'warn');
     else if (r.status === 401) showToast('Incorrect admin key', 'warn');
     else showToast(`Could not verify with the server (error ${r.status})`, 'warn');
   } catch (e) {
-    showToast('Discord server not reachable — admin unlock is verified server-side. Deploy/start the backend first.', 'warn');
+    showToast('Discord server not reachable - admin unlock is verified server-side. Deploy/start the backend first.', 'warn');
   }
 }
 
@@ -2889,10 +2889,10 @@ function adminCardRowHtml(card) {
       ${thumb}
       <div class="admin-row-info">
         <div class="admin-row-name">${escapeHtml(card.name)}</div>
-        <div class="admin-row-meta">${card.type} · ${card.rarity}${card.img ? ' · image' : ''}</div>
+        <div class="admin-row-meta">${card.type} | ${card.rarity}${card.img ? ' | image' : ''}</div>
       </div>
       <div class="signed-stock-controls" title="Server-side Signed edition stock for this card (0 = no Signed copies can be pulled)">
-        <label>Signed stock: <span class="signed-stock-val" data-signed-val="${escapeHtml(card.id || '')}">…</span></label>
+        <label>Signed stock: <span class="signed-stock-val" data-signed-val="${escapeHtml(card.id || '')}">...</span></label>
         <input type="number" min="0" step="1" class="signed-stock-input" data-signed-input="${escapeHtml(card.id || '')}" placeholder="0" aria-label="New Signed stock for ${escapeHtml(card.name)}" />
         <button type="button" class="btn btn-outline admin-signed-set-btn" data-signed-set="${escapeHtml(card.id || '')}">Set</button>
       </div>
@@ -2962,7 +2962,7 @@ function renderAdminList() {
   const counts = poolCountByRarity();
   const summary = $('#admin-pool-summary');
   if (summary) {
-    summary.textContent = `Pool: ${TOTAL_UNIQUE_CARDS} cards — ` + Object.keys(RARITIES).map(r => `${r}: ${counts[r] || 0}`).join(' · ');
+    summary.textContent = `Pool: ${TOTAL_UNIQUE_CARDS} cards - ` + Object.keys(RARITIES).map(r => `${r}: ${counts[r] || 0}`).join(' | ');
   }
   const filterR = ($('#admin-list-filter') || {}).value || 'all';
   const pool = activePool().filter(c => filterR === 'all' || c.rarity === filterR);
@@ -2999,10 +2999,10 @@ async function loadSignedStockValues(ids) {
       const v = signedStockCache[el.dataset.signedVal];
       if (v !== undefined) el.textContent = String(v);
     });
-  } catch (e) { /* server unreachable: stock labels stay "…" */ }
+  } catch (e) { /* server unreachable: stock labels stay "..." */ }
 }
 
-// Takes the clicked Set button and works within its row — no attribute
+// Takes the clicked Set button and works within its row - no attribute
 // selector lookups by card ID (IDs contain ':' and spaces). Shows progress
 // on the button and times out so a sleeping free-tier server can't hang it.
 async function adminSetSignedStock(btn) {
@@ -3019,7 +3019,7 @@ async function adminSetSignedStock(btn) {
   const card = cardPool.find(c => c.id === cardId);
   const originalText = btn.textContent;
   btn.disabled = true;
-  btn.textContent = 'Setting…';
+  btn.textContent = 'Setting...';
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 25000);
   try {
@@ -3033,9 +3033,9 @@ async function adminSetSignedStock(btn) {
     const d = await r.json().catch(() => ({}));
     if (!r.ok) {
       if (r.status === 401) showToast('Unlock Admin with a server key (or sign in with Discord) first, then set Signed stock.', 'warn');
-      else if (r.status === 403 && d.error === 'admin_not_configured') showToast('Server has no admin configured — set ADMIN_KEYS (or ADMIN_DISCORD_IDS) on the Render backend. See DISCORD_SETUP.md.', 'warn');
-      else if (r.status === 403) showToast('Not authorized to set Signed stock — unlock Admin with the server admin key first.', 'warn');
-      else if (r.status === 404) showToast('The server does not have the Signed-stock endpoint yet — redeploy the latest discord-server.js on Render (uu-gacha-backend repo).', 'warn');
+      else if (r.status === 403 && d.error === 'admin_not_configured') showToast('Server has no admin configured - set ADMIN_KEYS (or ADMIN_DISCORD_IDS) on the Render backend. See DISCORD_SETUP.md.', 'warn');
+      else if (r.status === 403) showToast('Not authorized to set Signed stock - unlock Admin with the server admin key first.', 'warn');
+      else if (r.status === 404) showToast('The server does not have the Signed-stock endpoint yet - redeploy the latest discord-server.js on Render (uu-gacha-backend repo).', 'warn');
       else showToast(`Could not set Signed stock (server error ${r.status}).`, 'warn');
       return;
     }
@@ -3046,8 +3046,8 @@ async function adminSetSignedStock(btn) {
   } catch (e) {
     clearTimeout(timer);
     showToast(ctrl.signal.aborted
-      ? 'The server is waking up (free tier sleeps when idle) — wait a few seconds and click Set again.'
-      : 'Discord server not reachable — Signed stock is managed server-side; check that Render is up.', 'warn');
+      ? 'The server is waking up (free tier sleeps when idle) - wait a few seconds and click Set again.'
+      : 'Discord server not reachable - Signed stock is managed server-side; check that Render is up.', 'warn');
   } finally {
     btn.disabled = false;
     btn.textContent = originalText;
@@ -3095,13 +3095,13 @@ function renderAdminPackCardPicker(selectedIds) {
 
 function adminPackRowHtml(pack) {
   const poolLabel = pack.pool ? `${pack.pool.length} cards` : 'all cards';
-  const dailyTag = pack.isDaily ? ' · Daily' : '';
+  const dailyTag = pack.isDaily ? ' | Daily' : '';
   const cost = pack.isDaily ? 'FREE' : `${pack.cost} gems`;
   return `
     <div class="admin-row" data-pack-id="${escapeHtml(pack.id)}">
       <div class="admin-row-info">
         <div class="admin-row-name">${escapeHtml(pack.name)}</div>
-        <div class="admin-row-meta">${cost} · ${pack.size || PACK_SIZE} cards/pack · ${poolLabel}${dailyTag}</div>
+        <div class="admin-row-meta">${cost} | ${pack.size || PACK_SIZE} cards/pack | ${poolLabel}${dailyTag}</div>
       </div>
       <button class="btn btn-outline admin-pack-edit-btn" data-pack-id="${escapeHtml(pack.id)}">Edit</button>
       <button class="btn btn-danger admin-pack-del-btn" data-pack-id="${escapeHtml(pack.id)}">Delete</button>
@@ -3261,7 +3261,7 @@ let pendingAdminImage = '';
 function handleAdminImageFile(file) {
   if (!file) return;
   if (!/^image\//.test(file.type)) { showToast('Please choose an image file', 'warn'); return; }
-  if (file.size > 1024 * 1024) { showToast('Image too large — please use under 1 MB', 'warn'); return; }
+  if (file.size > 1024 * 1024) { showToast('Image too large - please use under 1 MB', 'warn'); return; }
   const reader = new FileReader();
   reader.onload = () => {
     pendingAdminImage = String(reader.result || '');
@@ -3270,7 +3270,7 @@ function handleAdminImageFile(file) {
       prev.innerHTML = `<img src="${pendingAdminImage}" alt="preview" />`;
       prev.style.display = '';
     }
-    showToast('Image ready — it will be used when you add the card', 'success');
+    showToast('Image ready - it will be used when you add the card', 'success');
   };
   reader.readAsDataURL(file);
 }
@@ -3409,7 +3409,7 @@ function recoverPendingDrawnCards() {
   const saved = loadPendingDrawnCards();
   if (!saved.length) return;
   const added = addDrawnToCollection(saved); // also clears the saved pending cards
-  if (added) showToast(`Refreshed mid-open — automatically collected ${added} card${added === 1 ? '' : 's'} into your collection!`, 'success');
+  if (added) showToast(`Refreshed mid-open - automatically collected ${added} card${added === 1 ? '' : 's'} into your collection!`, 'success');
 }
 
 function compareCardQuality(a, b) {
@@ -3494,8 +3494,8 @@ async function openPacks(packCount, free = false) {
     signedDraws.forEach((c, i) => { if (!results[i]) { c.edition = 'Golden'; downgraded++; } });
     if (downgraded) {
       showToast(downgraded === 1
-        ? 'Signed stock ran out — that card became Golden instead!'
-        : `Signed stock ran out — ${downgraded} cards became Golden instead!`, 'warn');
+        ? 'Signed stock ran out - that card became Golden instead!'
+        : `Signed stock ran out - ${downgraded} cards became Golden instead!`, 'warn');
     }
   }
 
@@ -3506,7 +3506,7 @@ async function openPacks(packCount, free = false) {
     pendingCards = [];
     totalCards = 0;
     revealedCount = 0;
-    showToast(`That bulk open was too large to display — automatically collected your ${added} best card${added === 1 ? '' : 's'} and discarded ${freezeDiscarded} other${freezeDiscarded === 1 ? '' : 's'}.`, 'warn');
+    showToast(`That bulk open was too large to display - automatically collected your ${added} best card${added === 1 ? '' : 's'} and discarded ${freezeDiscarded} other${freezeDiscarded === 1 ? '' : 's'}.`, 'warn');
     closeReveal();
     return;
   }
@@ -3520,7 +3520,7 @@ async function openPacks(packCount, free = false) {
   $('#reopen-btn').style.display = 'none';
   $('#flip-all-btn').style.display = 'none';
 
-  // Render all cards face-down (hidden for now — the pack intro flies them
+  // Render all cards face-down (hidden for now - the pack intro flies them
   // out into their slots); player clicks each to reveal
   pendingCards = drawn;
   savePendingDrawnCards(drawn); // refresh recovery (post Signed-claim editions)
@@ -3655,8 +3655,8 @@ function updateReopenBtnLabel() {
   const count = Math.max(1, lastPackCount || 1);
   const total = count * (pack.cost || 0);
   btn.innerHTML = count > 1
-    ? `Open Another ${count} Packs · ${total} ${GEM_ICON}`
-    : `Open Another Pack · ${total} ${GEM_ICON}`;
+    ? `Open Another ${count} Packs | ${total} ${GEM_ICON}`
+    : `Open Another Pack | ${total} ${GEM_ICON}`;
 }
 
 function showRevealCompleteButtons() {
@@ -3665,7 +3665,7 @@ function showRevealCompleteButtons() {
   const sellBtn = $('#sell-all-btn');
   if (sellBtn) {
     const total = drawnSnapshot.reduce((sum, c) => sum + sellValue(c), 0);
-    sellBtn.innerHTML = `Sell All · ${total} ${GEM_ICON}`;
+    sellBtn.innerHTML = `Sell All | ${total} ${GEM_ICON}`;
     sellBtn.style.display = 'inline-block';
     sellBtn.onclick = sellAllDrawnCards;
   }
@@ -3737,12 +3737,12 @@ function closeReveal() {
 
 function addDrawnToCollection(drawn) {
   if (!drawn || !drawn.length) return 0;
-  // Every drawn card is added; duplicates stack and show as ×count badges
+  // Every drawn card is added; duplicates stack and show as xcount badges
   const ts = Date.now();
   const owned = drawn.map(c => ({ ...c, pulledAt: c.pulledAt || ts }));
   state.collection.push(...owned);
   save();
-  clearPendingDrawnCards(); // collected — no longer needs refresh recovery
+  clearPendingDrawnCards(); // collected - no longer needs refresh recovery
   renderCollection();
   return owned.length;
 }
@@ -3773,7 +3773,7 @@ function sellAllDrawnCards() {
     state.totalCardsSold = (state.totalCardsSold || 0) + count;
     state.totalGemsFromSelling = (state.totalGemsFromSelling || 0) + total;
     save(); // persists + re-renders header (gems / pack buttons)
-    clearPendingDrawnCards(); // sold — no longer needs refresh recovery
+    clearPendingDrawnCards(); // sold - no longer needs refresh recovery
     pendingCards = [];
     totalCards = 0;
     revealedCount = 0;
@@ -3865,7 +3865,7 @@ function init() {
   $('#achievements-back-btn').addEventListener('click', closeAchievementsPage);
   $('#trading-btn').addEventListener('click', openTradesPage);
 
-  // Discord linking (the only account feature — no local multi-accounts).
+  // Discord linking (the only account feature - no local multi-accounts).
   // Logged in -> header pod opens the profile page; logged out -> Discord page.
   $('#accounts-btn').addEventListener('click', () => {
     if (discordOAuthUser) openProfilePage();
@@ -3881,7 +3881,7 @@ function init() {
   $('#discord-link-btn').addEventListener('click', async () => {
     if (discordOAuthAvailable === null) await probeDiscordOAuth(); // first click may need the probe
     if (discordOAuthAvailable) startDiscordLogin(); // backend present -> real Discord OAuth
-    else showToast('Discord server is not reachable — start it with: node discord-server.js (see DISCORD_SETUP.md)', 'warn');
+    else showToast('Discord server is not reachable - start it with: node discord-server.js (see DISCORD_SETUP.md)', 'warn');
   });
   $('#discord-unlink-btn').addEventListener('click', unlinkDiscord);
   $('#invite-claim-btn').addEventListener('click', claimInviteReward);
@@ -3940,7 +3940,7 @@ function init() {
   if (!dailyLoginAvailable()) $('#daily-gems-btn').style.display = 'none';
 
   // Pack navigation: switch between packs with the < > buttons, with a
-  // smooth swipe — the old pack slides out, then the new one slides in
+  // smooth swipe - the old pack slides out, then the new one slides in
   // from the opposite side. Rapid clicks just queue to the latest target.
   let packSwipeBusy = false;
   let packSwipeTimer = null;
@@ -4072,7 +4072,7 @@ function init() {
   }
   else if (new URLSearchParams(location.search).get('discord_error')) {
     openAccountManager();
-    showToast('Discord sign-in failed — check the server window (PowerShell) for the [discord] error line, then try again.', 'warn');
+    showToast('Discord sign-in failed - check the server window (PowerShell) for the [discord] error line, then try again.', 'warn');
     history.replaceState(null, '', location.pathname + '#accounts');
   }
   else if (location.hash === '#achievements') openAchievementsPage();
@@ -4093,7 +4093,7 @@ function maxAffordableBulkPacks() {
 }
 
 // Bulk All: set the bulk quantity to as many packs of the selected pack
-// as the current gem balance affords — it only sets the number, the
+// as the current gem balance affords - it only sets the number, the
 // player still presses Bulk Open to actually open them. Recomputed at
 // click time, so gem regen that landed while the controls were open is
 // included. Any remainder smaller than one pack's cost stays untouched.
@@ -4140,7 +4140,7 @@ function updateBulkLabel() {
   const costEl = $('#qty-cost');
   const packCost = (currentPack() && currentPack().cost) || 0;
   const totalCost = bulkQty * packCost;
-  if (costEl) costEl.innerHTML = `${bulkQty} packs · ${totalCost} ${GEM_ICON}`;
+  if (costEl) costEl.innerHTML = `${bulkQty} packs | ${totalCost} ${GEM_ICON}`;
   // "+" is disabled when one more pack would cost more gems than the player has
   const plusBtn = $('#qty-plus');
   if (plusBtn) plusBtn.disabled = packCost > 0 && (bulkQty + 1) * packCost > state.gems;
@@ -4153,7 +4153,7 @@ function updateBulkLabel() {
     if (packCost > 0 && isFinite(maxAfford)) {
       const allCost = maxAfford * packCost;
       bulkAllBtn.innerHTML = maxAfford >= 1
-        ? `Bulk All · ${maxAfford} pack${maxAfford === 1 ? '' : 's'} · ${allCost} ${GEM_ICON}`
+        ? `Bulk All | ${maxAfford} pack${maxAfford === 1 ? '' : 's'} | ${allCost} ${GEM_ICON}`
         : 'Bulk All';
       bulkAllBtn.disabled = maxAfford < 1;
       bulkAllBtn.style.display = '';

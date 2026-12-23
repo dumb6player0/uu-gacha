@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>UU Gacha</title>
-  <link rel="stylesheet" href="style.css?v=76" />
+  <link rel="stylesheet" href="style.css?v=77" />
 </head>
 <body>
   <div class="game-container">
@@ -44,8 +44,8 @@
             <div class="pack-art-col">
               <div class="pack-art" id="pack-art"></div>
               <div class="pack-nav-row">
-                <button class="pack-nav-btn" id="pack-prev">â€¹</button>
-                <button class="pack-nav-btn" id="pack-next">â€º</button>
+                <button class="pack-nav-btn" id="pack-prev"><</button>
+                <button class="pack-nav-btn" id="pack-next">></button>
               </div>
             </div>
             <div class="pack-info">
@@ -64,11 +64,11 @@
               </div>
               <button class="pull-btn" id="pull-btn">Open Pack</button>
               <div class="bulk-controls" id="bulk-controls" style="display:none;">
-                <button class="qty-btn" id="qty-minus">âˆ’</button>
+                <button class="qty-btn" id="qty-minus">-</button>
                 <span class="qty-value" id="qty-value">5</span>
                 <button class="qty-btn" id="qty-plus">+</button>
                 <input type="number" id="qty-input" min="1" max="20" value="5" />
-                <span class="qty-cost" id="qty-cost">5 packs Â· 500 <img class="gem-icon" src="assets/diamond.png" alt="gems" /></span>
+                <span class="qty-cost" id="qty-cost">5 packs | 500 <img class="gem-icon" src="assets/diamond.png" alt="gems" /></span>
                 <button class="bulk-all-btn" id="bulk-all-btn" type="button">Bulk All</button>
               </div>
               <button class="pull-btn" id="bulk-btn">Bulk Open</button>
@@ -82,9 +82,9 @@
       <section class="signed-menu-section">
         <h2>Signed Copies</h2>
         <div class="signed-showcase">
-          <button class="pack-nav-btn" id="signed-prev" title="Previous Signed card">â€¹</button>
+          <button class="pack-nav-btn" id="signed-prev" title="Previous Signed card"><</button>
           <div id="signed-showcase-card"><p class="account-note">No Signed copies in stock right now. Check back later!</p></div>
-          <button class="pack-nav-btn" id="signed-next" title="Next Signed card">â€º</button>
+          <button class="pack-nav-btn" id="signed-next" title="Next Signed card">></button>
         </div>
         <div class="signed-showcase-counter" id="signed-showcase-counter"></div>
       </section>
@@ -92,7 +92,7 @@
       <!-- Recent pulls (newest first) -->
       <section class="recent-pulls-section">
         <h2>Recent Pulls</h2>
-        <div id="recent-pulls-list"><p class="account-note">No pulls yet â€” open a pack!</p></div>
+        <div id="recent-pulls-list"><p class="account-note">No pulls yet - open a pack!</p></div>
       </section>
 
       <p class="site-footer">Made by nothinginuniverse</p>
@@ -104,15 +104,15 @@
     </main>
   </div>
 
-  <!-- Collection (its own page, like Accounts/Admin â€” open via the header
+  <!-- Collection (its own page, like Accounts/Admin - open via the header
        Collection counter or directly at /uu-gacha#collection) -->
   <div id="collection-page" class="page-view" style="display:none;">
     <div class="collection-dialog">
-    <button class="btn btn-outline" id="collection-back-btn">â† Back to Game</button>
+    <button class="btn btn-outline" id="collection-back-btn">< Back to Game</button>
     <section class="collection-section">
         <div class="collection-title-row">
           <h2>My Collection</h2>
-          <span class="collection-progress-text" id="collection-progress-text">0% Â· 0 of 0 cards</span>
+          <span class="collection-progress-text" id="collection-progress-text">0% | 0 of 0 cards</span>
         </div>
         <div class="collection-progress-bar" role="progressbar" aria-label="Collection progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="collection-progress-bar">
           <div class="collection-progress-fill" id="collection-progress-fill"></div>
@@ -137,7 +137,7 @@
         </div>
         <div class="collection-search-row">
           <span class="collection-search-icon" aria-hidden="true"></span>
-          <input type="text" id="collection-search" class="collection-search-input" placeholder="Search cards by name, type, rarity, edition, flavorâ€¦" aria-label="Search collection" />
+          <input type="text" id="collection-search" class="collection-search-input" placeholder="Search cards by name, type, rarity, edition, flavor..." aria-label="Search collection" />
           <button class="btn btn-outline" id="collection-search-clear" style="display:none;">Clear</button>
         </div>
         <div style="display:flex; gap:10px; align-items:flex-start; flex-wrap:wrap; margin-bottom:16px;">
@@ -153,9 +153,9 @@
         <p id="empty-collection" style="display:none;">Your collection is empty. Go back and open some packs!</p>
         <div class="collection-grid" id="collection-grid"></div>
         <div id="pagination-controls">
-          <button class="btn btn-outline" id="page-left">â†</button>
+          <button class="btn btn-outline" id="page-left"><</button>
           <span id="page-indicator">Page 1 of 1</span>
-          <button class="btn btn-outline" id="page-right">â†’</button>
+          <button class="btn btn-outline" id="page-right">></button>
         </div>
     </section>
     </div>
@@ -164,11 +164,11 @@
   <!-- Leaderboard page (ranked by Account Value) -->
   <div id="leaderboard-page" class="page-view" style="display:none;">
     <div class="leaderboard-dialog">
-      <button class="btn btn-outline" id="leaderboard-back-btn">â† Back to Game</button>
+      <button class="btn btn-outline" id="leaderboard-back-btn">< Back to Game</button>
       <section class="leaderboard-content">
         <h2>Leaderboard</h2>
-        <p class="account-note">Ranked by Account Value. Link Discord and open this page to claim your spot â€” your Account Value, total rolls, time played, best pull and equipped achievement tags are sent to the board.</p>
-        <div id="leaderboard-list"><p class="account-note">Loadingâ€¦</p></div>
+        <p class="account-note">Ranked by Account Value. Link Discord and open this page to claim your spot - your Account Value, total rolls, time played, best pull and equipped achievement tags are sent to the board.</p>
+        <div id="leaderboard-list"><p class="account-note">Loading...</p></div>
       </section>
     </div>
   </div>
@@ -176,10 +176,10 @@
   <!-- Achievements page (unlock by playing; equip 1 tag at a time) -->
   <div id="achievements-page" class="page-view" style="display:none;">
     <div class="achievements-dialog">
-      <button class="btn btn-outline" id="achievements-back-btn">â† Back to Game</button>
+      <button class="btn btn-outline" id="achievements-back-btn">< Back to Game</button>
       <section class="achievements-content">
         <h2>Achievements</h2>
-        <p class="account-note">Unlock achievements by opening packs and growing your collection. Harder achievements are colored by rarity tier â€” Common, Uncommon, Rare, Epic, Legendary, Mythic. One unlocked achievement can be equipped as a tag (equipping another replaces it) shown on your profile and leaderboard row.</p>
+        <p class="account-note">Unlock achievements by opening packs and growing your collection. Harder achievements are colored by rarity tier - Common, Uncommon, Rare, Epic, Legendary, Mythic. One unlocked achievement can be equipped as a tag (equipping another replaces it) shown on your profile and leaderboard row.</p>
         <div class="achievements-summary">
           <div class="achievements-progress-text" id="achievements-progress-text">0 / 0 achievements (0%)</div>
           <div class="collection-progress-bar"><div class="collection-progress-fill" id="achievements-progress-fill"></div></div>
@@ -192,7 +192,7 @@
   <!-- Trading page -->
   <div id="trades-page" class="page-view" style="display:none;">
     <div class="trades-dialog">
-      <button class="btn btn-outline" id="trades-back-btn">â† Back to Game</button>
+      <button class="btn btn-outline" id="trades-back-btn">< Back to Game</button>
       <section class="trades-content">
         <h2>Trading</h2>
         <p class="account-note">Post trade offers and want-to-buys, browse other players' listings, and swap cards. Listings expire after 5 days.</p>
@@ -209,7 +209,7 @@
           <div class="trade-form-row">
             <label>Kind</label>
             <select id="trade-kind">
-              <option value="offer">Trade Offer (cards I give â‡„ cards I want)</option>
+              <option value="offer">Trade Offer (cards I give <-> cards I want)</option>
               <option value="want">Want to Buy (cards I'm looking for)</option>
             </select>
           </div>
@@ -233,12 +233,12 @@
         <div class="trades-card trades-listings">
           <h3 id="trades-list-title">Available Listings</h3>
           <div class="trade-filters">
-            <input type="text" id="trade-search" placeholder="Search cards or playerâ€¦" />
+            <input type="text" id="trade-search" placeholder="Search cards or player..." />
             <label><input type="checkbox" id="trade-filter-have" /> I have cards they want</label>
             <label><input type="checkbox" id="trade-filter-want" /> They want cards I have</label>
           </div>
           <div class="trades-list" id="trades-list">
-            <p class="account-note">Loading listingsâ€¦</p>
+            <p class="account-note">Loading listings...</p>
           </div>
         </div>
       </section>
@@ -248,15 +248,15 @@
   <!-- Respond to a trade modal -->
   <div id="trade-respond-modal" class="card-detail-modal" style="display:none;">
     <div class="player-profile-dialog">
-      <button class="pack-nav-btn card-detail-close" id="trade-respond-close-btn" title="Close">Ã—</button>
-      <div id="trade-respond-content"><p class="account-note">Loadingâ€¦</p></div>
+      <button class="pack-nav-btn card-detail-close" id="trade-respond-close-btn" title="Close">x</button>
+      <div id="trade-respond-content"><p class="account-note">Loading...</p></div>
     </div>
   </div>
 
   <!-- Profile page (its own landscape page, shown when logged in with Discord) -->
   <div id="profile-page" class="page-view" style="display:none;">
     <div class="profile-dialog">
-      <button class="btn btn-outline" id="profile-back-btn">â† Back to Game</button>
+      <button class="btn btn-outline" id="profile-back-btn">< Back to Game</button>
       <section id="profile-menu" class="profile-content" style="display:none;">
         <div class="profile-landscape">
           <div class="profile-left">
@@ -286,9 +286,9 @@
           <div class="profile-right">
             <h3 class="profile-best-title">Best Pulls</h3>
             <div class="profile-bestpulls">
-              <button class="pack-nav-btn" id="profile-best-prev" title="Previous best pull">â€¹</button>
-              <div id="profile-best-card"><p class="account-note">No pulls yet â€” open a pack!</p></div>
-              <button class="pack-nav-btn" id="profile-best-next" title="Next best pull">â€º</button>
+              <button class="pack-nav-btn" id="profile-best-prev" title="Previous best pull"><</button>
+              <div id="profile-best-card"><p class="account-note">No pulls yet - open a pack!</p></div>
+              <button class="pack-nav-btn" id="profile-best-next" title="Next best pull">></button>
             </div>
             <div class="signed-showcase-counter" id="profile-best-counter"></div>
           </div>
@@ -300,7 +300,7 @@
         <div class="account-dialog-header">
           <h2>Discord</h2>
         </div>
-        <p class="account-note">Link your Discord account to verify it's really you. Your <img class="gem-icon" src="assets/diamond.png" alt="gems" /> &amp; collection stay saved in this browser â€” Discord is only used for identity. (Needs the server from DISCORD_SETUP.md running.)</p>
+        <p class="account-note">Link your Discord account to verify it's really you. Your <img class="gem-icon" src="assets/diamond.png" alt="gems" /> &amp; collection stay saved in this browser - Discord is only used for identity. (Needs the server from DISCORD_SETUP.md running.)</p>
 
         <div id="discord-profile"></div>
         <p id="discord-status" class="account-note">Not linked.</p>
@@ -313,7 +313,7 @@
         <div id="friends-section">
           <p class="account-note" id="friends-locked">Link your Discord account to use friends.</p>
           <div id="friends-content" style="display:none;">
-            <p class="account-note">Send this link to a friend â€” when they open it while linked to Discord, you'll be added to each other's friends list:</p>
+            <p class="account-note">Send this link to a friend - when they open it while linked to Discord, you'll be added to each other's friends list:</p>
             <div class="account-form-row">
               <input type="text" id="friend-link-input" readonly />
               <button class="btn btn-outline" id="friend-copy-btn">Copy link</button>
@@ -348,7 +348,7 @@
   <!-- Card detail popup (click a card in the collection) -->
   <div id="card-detail-modal" class="card-detail-modal" style="display:none;">
     <div class="card-detail-dialog">
-      <button class="pack-nav-btn card-detail-close" id="card-detail-close-btn" title="Close">Ã—</button>
+      <button class="pack-nav-btn card-detail-close" id="card-detail-close-btn" title="Close">x</button>
       <div id="card-detail-art"></div>
       <div id="card-detail-info"></div>
     </div>
@@ -357,7 +357,7 @@
   <!-- Pack loot pool popup (See All Cards button in the pack menu) -->
   <div id="pack-pool-modal" class="card-detail-modal" style="display:none;">
     <div class="card-detail-dialog pack-pool-dialog">
-      <button class="pack-nav-btn card-detail-close" id="pack-pool-close-btn" title="Close">Ã—</button>
+      <button class="pack-nav-btn card-detail-close" id="pack-pool-close-btn" title="Close">x</button>
       <div class="pack-pool-header">
         <h2 class="pack-pool-title" id="pack-pool-title">Pack Loot Pool</h2>
         <span class="pack-pool-note" id="pack-pool-note"></span>
@@ -369,8 +369,8 @@
   <!-- Another player's public profile popup (leaderboard row / friend click) -->
   <div id="player-profile-modal" class="card-detail-modal" style="display:none;">
     <div class="player-profile-dialog">
-      <button class="pack-nav-btn card-detail-close" id="player-profile-close-btn" title="Close">Ã—</button>
-      <div id="player-profile-content"><p class="account-note">Loadingâ€¦</p></div>
+      <button class="pack-nav-btn card-detail-close" id="player-profile-close-btn" title="Close">x</button>
+      <div id="player-profile-content"><p class="account-note">Loading...</p></div>
     </div>
   </div>
 
@@ -386,19 +386,19 @@
     </div>
   </div>
 
-  <!-- Admin dashboard (LOCAL password gate â€” not server-secure).
+  <!-- Admin dashboard (LOCAL password gate - not server-secure).
        The card pool is stored in this browser and shared by all local accounts. -->
   <div id="admin-page" class="page-view" style="display:none;">
     <div class="account-dialog page-dialog">
       <div class="account-dialog-header">
         <h2>Admin Dashboard</h2>
-        <button class="btn btn-outline" id="admin-back-btn">â† Back to Game</button>
+        <button class="btn btn-outline" id="admin-back-btn">< Back to Game</button>
       </div>
-      <p class="account-note">Manage the card pool (all accounts share it). Access is verified by the backend: enter a server admin key (configured via <code>ADMIN_KEYS</code> on the server â€” see DISCORD_SETUP.md). The key lives only on the server, never in this page.</p>
+      <p class="account-note">Manage the card pool (all accounts share it). Access is verified by the backend: enter a server admin key (configured via <code>ADMIN_KEYS</code> on the server - see DISCORD_SETUP.md). The key lives only on the server, never in this page.</p>
 
       <div id="admin-pw-section">
         <h3>Unlock</h3>
-        <p class="account-note" id="admin-pw-hint">Enter a server admin key (configured via ADMIN_KEYS on the backend â€” see DISCORD_SETUP.md).</p>
+        <p class="account-note" id="admin-pw-hint">Enter a server admin key (configured via ADMIN_KEYS on the backend - see DISCORD_SETUP.md).</p>
         <div class="account-form-row">
           <label for="admin-pw-input">Admin Key</label>
           <input type="password" id="admin-pw-input" placeholder="Server admin key" />
@@ -469,10 +469,10 @@
         </div>
         <div class="account-form-row">
           <label for="admin-card-img">Image URL</label>
-          <input type="text" id="admin-card-img" placeholder="https://â€¦ (direct image link)" />
+          <input type="text" id="admin-card-img" placeholder="https://... (direct image link)" />
         </div>
         <div class="account-form-row">
-          <label for="admin-img-file">â€¦or upload</label>
+          <label for="admin-img-file">...or upload</label>
           <input type="file" id="admin-img-file" accept="image/*" />
         </div>
         <div id="admin-img-preview" style="display:none; margin:4px 0 12px;"></div>
@@ -513,7 +513,7 @@
         </div>
         <div class="account-form-row">
           <label for="admin-pack-img">Pack image URL</label>
-          <input type="text" id="admin-pack-img" maxlength="2000" placeholder="Optional â€” leave blank for the default pack art" />
+          <input type="text" id="admin-pack-img" maxlength="2000" placeholder="Optional - leave blank for the default pack art" />
         </div>
         <div class="account-form-row" style="align-items:flex-start;">
           <label>Rarity % <span class="account-note">(blank = use global odds; 0 = never)</span></label>
