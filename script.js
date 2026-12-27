@@ -190,13 +190,30 @@ const EDITION_COLORS = {
 const RARITY_ORDER = ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary', 'Mythic'];
 const EDITION_ORDER = ['Foil', 'Holo', 'FullArt', 'Golden', 'Signed'];
 
-function rollEdition() {
-  let roll = Math.random() * 100;
+// Each edition is rolled independently: a drawn card can carry several
+// editions at once (e.g. ['Foil', 'Golden']). The card is Standard (no
+// editions) when none of the rolls hits.
+function rollEditions() {
+  const out = [];
   for (const [name, e] of Object.entries(EDITIONS)) {
-    roll -= e.weight;
-    if (roll <= 0) return name;
+    if (Math.random() * 100 <= e.weight) out.push(name);
   }
-  return null; // no edition (remaining %)
+  return out;
+}
+
+// An edition list for a card. Supports the new multi-edition cards
+// (card.editions = ['Foil', 'Golden']) and legacy single-edition saves
+// (card.edition = 'Foil' or missing).
+function editionsOf(card) {
+  if (!card) return [];
+  if (Array.isArray(card.editions)) return card.editions.filter(e => typeof e === 'string' && e);
+  if (typeof card.edition === 'string' && card.edition) return [card.edition];
+  return [];
+}
+// Canonical key for a card's edition set (sorted, joined with '+').
+// Standard cards (no editions) key to ''.
+function editionsKey(card) {
+  return editionsOf(card).slice().sort().join('+');
 }
 
 /* Signed editions are server-limited: the backend keeps a per-card stock of
@@ -232,7 +249,8 @@ const SELL_EDITION_BONUS = { Foil: 5, Holo: 10, FullArt: 25, Golden: 100, Signed
 
 function sellValue(card) {
   const base = SELL_VALUES[card.rarity] || 0;
-  const bonus = (card.edition && SELL_EDITION_BONUS[card.edition]) || 0;
+  let bonus = 0;
+  for (const e of editionsOf(card)) bonus += (SELL_EDITION_BONUS[e] || 0);
   return Math.round(base * (1 + bonus / 100));
 }
 
@@ -244,8 +262,8 @@ const ACCOUNT_VALUE_EDITION = { Foil: 10, Holo: 25, FullArt: 50, Golden: 100, Si
 function accountValue() {
   let total = 0;
   for (const c of state.collection) {
-    total += (ACCOUNT_VALUE_RARITY[c.rarity] || 0)
-      + (c.edition ? (ACCOUNT_VALUE_EDITION[c.edition] || 0) : 0);
+    total += ACCOUNT_VALUE_RARITY[c.rarity] || 0;
+    for (const e of editionsOf(c)) total += ACCOUNT_VALUE_EDITION[e] || 0;
   }
   return total;
 }
@@ -720,7 +738,7 @@ function pickCardForRarity(rarity) {
   let pool = activePool().filter(c => c.rarity === rarity);
   if (!pool.length) pool = CARD_DB.filter(c => c.rarity === rarity); // fallback if a rarity was emptied
   const card = { ...pool[Math.floor(Math.random() * pool.length)] };
-  card.edition = rollEdition();
+  card.editions = rollEditions();
   return card;
 }
 
@@ -737,7 +755,7 @@ function pickFromPool(poolCards, rarity) {
   let pool = poolCards.filter(c => c.rarity === rarity);
   if (!pool.length) pool = poolCards; // rarity absent in this pack: fall back to any card in it
   const card = { ...pool[Math.floor(Math.random() * pool.length)] };
-  card.edition = rollEdition();
+  card.editions = rollEditions();
   return card;
 }
 
@@ -760,6 +778,17 @@ function lastPulledIndex(name) {
 // Rarest first for default order
 const RARITY_RANK = { Mythic: 0, Legendary: 1, Epic: 2, Rare: 3, Uncommon: 4, Common: 5 };
 const EDITION_RANK = { Signed: 0, Golden: 1, Holo: 2, FullArt: 3, Foil: 4 }; // no edition = 5
+// Rank of a card's best (rarest) edition; 5 = Standard.
+function bestEditionRank(card) {
+  let best = 5;
+  for (const e of editionsOf(card)) best = Math.min(best, EDITION_RANK[e] ?? 5);
+  return best;
+}
+// "Foil + Golden" style label for a card's edition set ("Standard" if none).
+function editionsLabel(card) {
+  const list = editionsOf(card);
+  return list.length ? list.join(' + ') : 'Standard';
+}
 let currentSort = 'rarity';
 let currentPage = 0;
 
@@ -768,7 +797,7 @@ let currentPage = 0;
 function matchesCollectionSearch(card, query) {
   const terms = (query || '').toLowerCase().split(/\s+/).filter(Boolean);
   if (!terms.length) return true;
-  const haystack = [card.name, card.type, card.rarity, card.edition || 'Standard', card.flavor || '']
+  const haystack = [card.name, card.type, card.rarity, editionsLabel(card), card.flavor || '']
     .join(' ').toLowerCase();
   return terms.every(t => haystack.includes(t));
 }
@@ -785,17 +814,17 @@ function renderCollection(filter) {
   const searchQuery = (typeof collectionSearch !== 'undefined' && collectionSearch) || '';
   const filtered = state.collection.filter(c => {
     if (filter !== 'all' && c.rarity !== filter) return false;
-    if (editionFilter === 'standard') { if (c.edition) return false; }
-    else if (editionFilter !== 'all' && c.edition !== editionFilter) return false;
+    if (editionFilter === 'standard') { if (editionsOf(c).length) return false; }
+    else if (editionFilter !== 'all' && !editionsOf(c).includes(editionFilter)) return false;
     if (!matchesCollectionSearch(c, searchQuery)) return false;
     return true;
   });
 
-  // One entry per unique card+edition, with a count badge (edition versions are separate)
+  // One entry per unique card+edition-set, with a count badge (edition variants are separate)
   const entries = [];
   const byName = new Map();
   for (const c of filtered) {
-    const key = c.name + '||' + (c.edition ? c.edition : '');
+    const key = c.name + '||' + editionsKey(c);
     if (!byName.has(key)) byName.set(key, { card: c, count: 0 });
     byName.get(key).count++;
   }
@@ -816,7 +845,7 @@ function renderCollection(filter) {
       break;
     case 'edition':
       entries.sort((a, b) =>
-        ((EDITION_RANK[a.card.edition] ?? 5) - (EDITION_RANK[b.card.edition] ?? 5))
+        (bestEditionRank(a.card) - bestEditionRank(b.card))
         || (RARITY_RANK[a.card.rarity] ?? 99) - (RARITY_RANK[b.card.rarity] ?? 99)
         || a.card.name.localeCompare(b.card.name));
       break;
@@ -848,7 +877,7 @@ function renderCollection(filter) {
       item.style.borderColor = RARITIES[card.rarity].color;
       item.innerHTML = `
         ${cardArtHtml(card.rarity, card.type, card.img)}
-        ${editionBadgeHtml(card.edition)}
+        ${editionBadgeHtml(editionsOf(card))}
         <div class="card-name">${escapeHtml(card.name)}</div>
         <div class="card-type">${card.type} <span style="opacity:0.7;">x${count}</span></div>
       `;
@@ -899,9 +928,8 @@ function renderRecentPulls() {
     <div class="recent-pull-row">
       <span class="recent-pull-name">${escapeHtml(c.name)}</span>
       <span class="recent-pull-rarity ${rarityClass(c.rarity)}">${escapeHtml(c.rarity)}</span>
-      ${c.edition
-        ? `<span class="recent-edition ed-${c.edition.toLowerCase()}">${escapeHtml(c.edition)}</span>`
-        : '<span class="recent-edition recent-edition-standard">Standard</span>'}
+      ${editionsOf(c).map(e => `<span class="recent-edition ed-${e.toLowerCase()}">${escapeHtml(e)}</span>`).join('')
+        || '<span class="recent-edition recent-edition-standard">Standard</span>'}
       <span class="recent-pull-time">${timeAgoLabel(c.pulledAt)}</span>
     </div>`).join('');
 }
@@ -990,10 +1018,16 @@ function rarityChanceLabel(card) {
   const r = RARITIES[card.rarity];
   return r ? formatPct(r.weight) : '-';
 }
-function editionChanceLabel(edition) {
-  if (!edition) return 'None';
-  const e = EDITIONS[edition];
-  return e ? `${edition} (${formatPct(e.weight)})` : edition;
+function editionChanceLabel(editionOrList) {
+  // Accepts a list of editions (new multi-edition cards) or a single
+  // edition string (legacy).
+  const list = Array.isArray(editionOrList) ? editionOrList
+    : (editionOrList ? [editionOrList] : []);
+  if (!list.length) return 'None';
+  return list.map(e => {
+    const ed = EDITIONS[e];
+    return ed ? `${e} (${formatPct(ed.weight)})` : e;
+  }).join(' + ');
 }
 // Chance of pulling THIS specific card (per single card draw):
 //   (rarity chance / number of cards of that rarity in the pool) x edition chance
@@ -1007,9 +1041,12 @@ function specificCardChance(card, pack) {
   if (weight <= 0) return null;
   const sameRarity = activePool().filter(c => c.rarity === card.rarity).length || 1;
   let per = (weight / sameRarity);
-  if (card.edition) {
-    const e = EDITIONS[card.edition];
-    per *= (e ? e.weight : 0) / 100;
+  const editionList = editionsOf(card);
+  if (editionList.length) {
+    for (const e of editionList) {
+      const ed = EDITIONS[e];
+      if (ed) per *= (ed.weight / 100);
+    }
   } else {
     const totalEd = Object.values(EDITIONS).reduce((s, x) => s + x.weight, 0);
     per *= (100 - totalEd) / 100;
@@ -1029,7 +1066,7 @@ function openCardDetail(card, count) {
   artEl.innerHTML = `
     <div class="detail-card-face ${rarityClass(card.rarity)}" style="border-color:${r.color};">
       ${cardArtHtml(card.rarity, card.type, card.img)}
-      ${editionBadgeHtml(card.edition)}
+      ${editionBadgeHtml(editionsOf(card))}
       <div class="rarity-badge ${rarityClass(card.rarity)}">${card.rarity}</div>
       <div class="card-name">${escapeHtml(card.name)}</div>
       <div class="card-type">${card.type}</div>
@@ -1038,7 +1075,7 @@ function openCardDetail(card, count) {
   const copies = [];
   let first = null, last = null;
   for (const c of state.collection) {
-    if (c.name === card.name && (c.edition || '') === (card.edition || '')) {
+    if (c.name === card.name && editionsKey(c) === editionsKey(card)) {
       copies.push(c);
       if (c.pulledAt) { if (!first || c.pulledAt < first) first = c.pulledAt; if (!last || c.pulledAt > last) last = c.pulledAt; }
     }
@@ -1052,7 +1089,7 @@ function openCardDetail(card, count) {
     <div class="detail-sub">${card.type} | ${card.rarity} | Owns x${n}</div>
     <dl class="detail-list">
       <dt>Rarity</dt><dd><span style="color:${r.color};font-weight:800;">${card.rarity}</span> - ${formatPct(specificCardChance(card))} chance per card</dd>
-      <dt>Edition</dt><dd>${editionChanceLabel(card.edition)}</dd>
+      <dt>Edition</dt><dd>${editionChanceLabel(editionsOf(card))}</dd>
       <dt>Flavor</dt><dd class="detail-flavor">${escapeHtml(card.flavor || '-')}</dd>
       <dt>Date pulled</dt><dd>${dateText}</dd>
       <dt>Sell value</dt><dd>${sellValue(card)} ${GEM_ICON}</dd>
@@ -1078,7 +1115,7 @@ function sellCardFromDetail() {
   let idx = -1;
   for (let i = state.collection.length - 1; i >= 0; i--) {
     const c = state.collection[i];
-    if (c.name === card.name && (c.edition || '') === (card.edition || '')) { idx = i; break; }
+    if (c.name === card.name && editionsKey(c) === editionsKey(card)) { idx = i; break; }
   }
   if (idx === -1) { showToast('You no longer own that card', 'warn'); closeCardDetail(); return; }
   const value = sellValue(card);
@@ -1088,10 +1125,10 @@ function sellCardFromDetail() {
   state.totalGemsFromSelling = (state.totalGemsFromSelling || 0) + value;
   save(); // persists + re-renders header (gems / pack buttons)
   renderCollection(activeFilter);
-  showToast(`Sold ${card.name}${card.edition ? ' (' + card.edition + ')' : ''} for +${value} {gem}`, 'success');
+  showToast(`Sold ${card.name}${editionsOf(card).length ? ' (' + editionsLabel(card) + ')' : ''} for +${value} {gem}`, 'success');
   // A copy may still remain - reopen the popup so the count/value refresh;
   // if that was the last copy, just close.
-  const remaining = state.collection.filter(c => c.name === card.name && (c.edition || '') === (card.edition || '')).length;
+  const remaining = state.collection.filter(c => c.name === card.name && editionsKey(c) === editionsKey(card)).length;
   if (remaining > 0) openCardDetail(card, remaining);
   else closeCardDetail();
 }
@@ -1105,7 +1142,7 @@ function sellAllDuplicates() {
   let soldCount = 0;
   let total = 0;
   for (const c of state.collection) {
-    if (!c.edition) { // standard edition only
+    if (!editionsOf(c).length) { // standard (no edition) only
       if (seen.has(c.name)) {
         soldCount++;
         total += sellValue(c);
@@ -1165,7 +1202,7 @@ function confirmSellAllDuplicates() {
 function renderHeader() {
   $('#gems').textContent = state.gems;
   // My Collection progress: % complete + unique cards owned / total cards in pool
-  const unique = new Set(state.collection.map(c => c.name + '||' + (c.edition || ''))).size;
+  const unique = new Set(state.collection.map(c => c.name + '||' + editionsKey(c))).size;
   const totalCards = TOTAL_UNIQUE_CARDS || 0;
   const pct = totalCards > 0 ? (unique / totalCards) * 100 : 0;
   const pctText = `${Math.round(pct * 10) / 10}%`;
@@ -1189,6 +1226,10 @@ function renderHeader() {
   updateBulkLabel();
 }
 
+// Editions shown in the pack menu odds row. Standard (no edition), Golden and
+// Signed are hidden from the pack menu - Golden/Signed are secret editions.
+const PACK_MENU_EDITIONS = ['Foil', 'Holo', 'FullArt'];
+
 // Pack card odds: one row of rarity chances (rarity color + %), next row of
 // edition chances (edition color + %), straight from RARITIES / EDITIONS.
 function renderPackChances(pack) {
@@ -1205,14 +1246,12 @@ function renderPackChances(pack) {
     rarityRow.innerHTML = `<span class="chance-label">Rarity</span>${items}`;
   }
   if (editionRow) {
-    const totalEd = EDITION_ORDER.reduce((s, name) => s + (EDITIONS[name] ? EDITIONS[name].weight : 0), 0);
-    const items = EDITION_ORDER.map(name => {
+    const items = PACK_MENU_EDITIONS.map(name => {
       const e = EDITIONS[name];
       const color = EDITION_COLORS[name] || '#94a3b8';
       return `<span class="chance-item"><span class="chance-dot" style="background:${color};"></span><span style="color:${color};font-weight:700;">${name}</span> ${formatPct(e.weight)}</span>`;
     }).join('');
-    const standardPct = formatPct(100 - totalEd);
-    editionRow.innerHTML = `<span class="chance-label">Edition</span><span class="chance-item"><span class="chance-dot" style="background:#94a3b8;"></span><span style="font-weight:700;">Standard</span> ${standardPct}</span>${items}`;
+    editionRow.innerHTML = `<span class="chance-label">Edition</span>${items}`;
   }
 }
 
@@ -1281,8 +1320,8 @@ function updatePackDisplay() {
 
 // Per-card chance to appear in a pack: a draw first rolls a rarity
 // (pack weight / 100), then picks one of the cards of that rarity in the
-// pack's pool (1 / count of that rarity), then rolls that card's edition
-// (edition weight / 100; Standard = the remaining %).
+// pack's pool (1 / count of that rarity). The card appears regardless of
+// which editions roll with it (Standard or any rolled edition).
 function packCardChance(pack, card) {
   if (!pack) return 0;
   const weights = packRarityWeights(pack);
@@ -1292,15 +1331,7 @@ function packCardChance(pack, card) {
   let n = 0;
   for (const c of pool) if (c.rarity === card.rarity) n++;
   if (n <= 0) return 0;
-  let edW;
-  if (card.edition && EDITIONS[card.edition]) edW = EDITIONS[card.edition].weight;
-  else {
-    let totalEd = 0;
-    for (const name of EDITION_ORDER) if (EDITIONS[name]) totalEd += EDITIONS[name].weight;
-    edW = 100 - totalEd;
-  }
-  if (!(edW > 0)) return 0;
-  return (rarityW * edW) / (100 * n);
+  return (rarityW * 100) / (100 * n);
 }
 
 // Open the pack's loot pool popup: every card the pack can draw from
@@ -1321,9 +1352,9 @@ function openPackPoolModal(pack) {
     const color = (RARITIES[c.rarity] && RARITIES[c.rarity].color) || '#a3a3a3';
     html += `<div class="pack-pool-card ${rarityClass(c.rarity)}" style="border-color:${color}">
       ${cardArtHtml(c.rarity, c.type, c.img)}
-      ${editionBadgeHtml(c.edition)}
+      ${editionBadgeHtml(editionsOf(c))}
       <div class="card-name">${escapeHtml(c.name)}</div>
-      <div class="card-type">${escapeHtml(c.type || '')}${c.edition ? ' | ' + escapeHtml(c.edition) : ''}</div>
+      <div class="card-type">${escapeHtml(c.type || '')}${editionsOf(c).length ? ' | ' + escapeHtml(editionsLabel(c)) : ''}</div>
       <div class="pack-pool-chance">${chance > 0 ? formatPct(chance) : '-'}</div>
     </div>`;
   }
@@ -1375,9 +1406,17 @@ function cardArtHtml(rarity, type, img) {
   `;
 }
 
-function editionBadgeHtml(edition) {
-  if (!edition) return '';
-  return `<div class="edition-badge ed-${edition.toLowerCase()}">${edition}</div>`;
+function editionBadgeHtml(editionOrEditions) {
+  const list = Array.isArray(editionOrEditions) ? editionOrEditions : (editionOrEditions ? [editionOrEditions] : []);
+  if (!list.length) return '';
+  const inner = list.map(e => `<div class="edition-badge ed-${e.toLowerCase()}">${escapeHtml(e)}</div>`).join('');
+  // Wrapped so multiple editions stack vertically at top-right instead of overlapping.
+  return `<div class="edition-badges">${inner}</div>`;
+}
+// Render one edition badge per edition in a joined key ("Foil+Golden" -> Foil badge + Golden badge).
+function editionBadgesHtmlFor(key) {
+  if (!key) return '';
+  return key.split('+').map(e => `<span class="trade-edition-badge ed-${e.toLowerCase()}">${escapeHtml(e)}</span>`).join('');
 }
 
 function renderCardFront(card) {
@@ -1385,7 +1424,7 @@ function renderCardFront(card) {
   return `
     <div class="card-face front ${rarityClass(card.rarity)}" style="border-color:${r.color};">
       ${cardArtHtml(card.rarity, card.type, card.img)}
-      ${editionBadgeHtml(card.edition)}
+      ${editionBadgeHtml(editionsOf(card))}
       <div class="rarity-badge ${rarityClass(card.rarity)}">${card.rarity}</div>
       <div class="card-name">${escapeHtml(card.name)}</div>
       <div class="card-type">${card.type}</div>
@@ -1647,7 +1686,7 @@ function renderAccountManager() {
   if (linkBtn) linkBtn.style.display = user ? 'none' : '';
   if (unlinkBtn) unlinkBtn.style.display = (user || d) ? '' : 'none';
   renderFriends();
-  if (user) { loadFriends(); loadInviteBalance(); } // both are no-ops once loaded
+  if (user) { loadFriends(true); loadInviteBalance(true); } // force-refresh: balance/friendships may have changed while closed
   else updateInviteButton();
 }
 
@@ -1661,11 +1700,29 @@ let discordFriends = null; // null = not loaded yet
 let friendsToastShownFor = '';
 const PENDING_FRIEND_KEY = 'gacha_pending_friend_v1';
 
+// fetch wrapper for idempotent Discord API calls with a few retries. The
+// hosted backend (Render free tier) sleeps when idle; the first request only
+// wakes it and can fail. Retrying a couple of times makes friends, invites,
+// trades and the leaderboard appear instead of silently coming back empty.
+async function discordFetch(url, init, attempts) {
+  const tries = attempts || 3;
+  let last = null;
+  for (let i = 0; i < tries; i++) {
+    try {
+      const r = await fetch(url, init);
+      if (r.ok) return r;
+      last = r;
+    } catch (e) { last = e; }
+    if (i < tries - 1) await new Promise(res => setTimeout(res, 1200 * (i + 1)));
+  }
+  throw (last instanceof Error) ? last : new Error('discord request failed (status ' + (last && last.status ? last.status : '?') + ')');
+}
+
 async function loadFriends(force) {
   if (!discordOAuthUser) { discordFriends = null; renderFriends(); return; }
   if (discordFriends !== null && !force) return;
   try {
-    const r = await fetch(`${DISCORD_API_BASE}/api/discord/friends`, { credentials: 'include' });
+    const r = await discordFetch(`${DISCORD_API_BASE}/api/discord/friends`, { credentials: 'include' });
     discordFriends = r.ok ? (await r.json()).friends || [] : null;
   } catch (e) { discordFriends = null; }
   if (Array.isArray(discordFriends) && typeof checkAchievements === 'function') checkAchievements(); // friend-count achievements
@@ -1800,7 +1857,7 @@ async function handlePendingInviteLink() {
     return;
   }
   try {
-    await fetch(`${DISCORD_API_BASE}/api/discord/invite/pending?inviter=${m[1]}`, { credentials: 'include' });
+    await discordFetch(`${DISCORD_API_BASE}/api/discord/invite/pending?inviter=${m[1]}`, { credentials: 'include' });
   } catch (e) { /* server unreachable - nothing to register */ }
 }
 
@@ -1818,7 +1875,7 @@ async function checkInviteJoinedToast() {
   if (param) history.replaceState(null, '', location.pathname + location.hash);
   let name = '';
   try {
-    const r = await fetch(`${DISCORD_API_BASE}/api/discord/user/${m[1]}`, { credentials: 'include' });
+    const r = await discordFetch(`${DISCORD_API_BASE}/api/discord/user/${m[1]}`, { credentials: 'include' });
     if (r.ok) name = (await r.json()).user.username;
   } catch (e) { /* fall through to generic message */ }
   showToast(name ? `Welcome! You joined via @${name}'s invite link` : 'Welcome! You joined via an invite link', 'success');
@@ -1828,7 +1885,7 @@ async function loadInviteBalance(force) {
   if (!discordOAuthUser) { inviteBalance = 0; inviteBalanceLoaded = false; updateInviteButton(); return; }
   if (inviteBalanceLoaded && !force) return;
   try {
-    const r = await fetch(`${DISCORD_API_BASE}/api/discord/invite/balance`, { credentials: 'include' });
+    const r = await discordFetch(`${DISCORD_API_BASE}/api/discord/invite/balance`, { credentials: 'include' });
     inviteBalance = r.ok ? (await r.json()).balance || 0 : 0;
     inviteBalanceLoaded = true;
   } catch (e) { inviteBalance = 0; }
@@ -1906,14 +1963,14 @@ function formatPlayTime(ms) {
 function bestPulls() {
   const byKey = new Map();
   for (const c of state.collection) {
-    const key = c.name + '||' + (c.edition ? c.edition : '');
+    const key = c.name + '||' + editionsKey(c);
     const prev = byKey.get(key);
     if (!prev) byKey.set(key, { card: c, count: 1 });
     else { prev.count++; if ((c.pulledAt || 0) > (prev.card.pulledAt || 0)) prev.card = c; }
   }
   return [...byKey.values()].sort((a, b) =>
     ((RARITY_RANK[a.card.rarity] ?? 99) - (RARITY_RANK[b.card.rarity] ?? 99))
-    || ((EDITION_RANK[a.card.edition] ?? 5) - (EDITION_RANK[b.card.edition] ?? 5))
+    || (bestEditionRank(a.card) - bestEditionRank(b.card))
     || ((b.card.pulledAt || 0) - (a.card.pulledAt || 0))
   ).slice(0, 10);
 }
@@ -1940,7 +1997,7 @@ function renderBestPulls() {
   wrap.innerHTML = pageEntries.map(({ card, count }, i) => `
     <div class="collection-card ${rarityClass(card.rarity)} profile-best-card" data-i="${i}" style="border-color:${RARITIES[card.rarity] ? RARITIES[card.rarity].color : ''}" title="View card details">
       ${cardArtHtml(card.rarity, card.type, card.img)}
-      ${editionBadgeHtml(card.edition)}
+      ${editionBadgeHtml(editionsOf(card))}
       <div class="card-name">${escapeHtml(card.name)}</div>
       <div class="card-type">${escapeHtml(card.type)} | ${escapeHtml(card.rarity)} <span style="opacity:0.7;">x${count}</span></div>
     </div>`).join('');
@@ -2113,16 +2170,16 @@ function getAchievementStats() {
   const variantCounts = new Map(); // name|edition -> copies
   for (const c of state.collection) {
     names.add(c.name);
-    const variantKey = c.name + '|' + (c.edition || '');
+    const variantKey = c.name + '|' + editionsKey(c);
     variants.add(variantKey);
     variantCounts.set(variantKey, (variantCounts.get(variantKey) || 0) + 1);
     const rank = RARITY_RANK[c.rarity] ?? 99;
     if (rank < s.bestRarityRank) s.bestRarityRank = rank;
     if (rank <= 3) s.rarePlusCopies++;
     (rarityNames[c.rarity] = rarityNames[c.rarity] || new Set()).add(c.name);
-    if (c.edition) {
-      s.editionCounts[c.edition] = (s.editionCounts[c.edition] || 0) + 1;
-      (editionNames[c.edition] = editionNames[c.edition] || new Set()).add(c.name);
+    for (const e of editionsOf(c)) {
+      s.editionCounts[e] = (s.editionCounts[e] || 0) + 1;
+      (editionNames[e] = editionNames[e] || new Set()).add(c.name);
     }
   }
   s.distinctCards = names.size;
@@ -2281,8 +2338,8 @@ function syncTradesTabs() {
 function getOwnedVariants() {
   const map = new Map();
   for (const c of state.collection) {
-    const key = c.name + '|' + (c.edition || '');
-    if (!map.has(key)) map.set(key, { name: c.name, edition: c.edition || '', rarity: c.rarity, type: c.type, img: c.img, count: 0 });
+    const key = c.name + '|' + editionsKey(c);
+    if (!map.has(key)) map.set(key, { name: c.name, edition: editionsKey(c), rarity: c.rarity, type: c.type, img: c.img, count: 0 });
     map.get(key).count++;
   }
   return Array.from(map.values()).sort((a, b) => {
@@ -2341,7 +2398,7 @@ async function fetchTrades() {
   if (!list) return;
   try {
     const url = tradesTab === 'mine' ? '/api/discord/trades?mine=1' : tradesTab === 'pending' ? '/api/discord/trades?pending=1' : '/api/discord/trades';
-    const r = await fetch(`${DISCORD_API_BASE}${url}`, { credentials: 'include' });
+    const r = await discordFetch(`${DISCORD_API_BASE}${url}`, { credentials: 'include' });
     if (!r.ok) throw new Error('bad status');
     trades = (await r.json()).trades || [];
   } catch (e) {
@@ -2384,7 +2441,7 @@ function renderTrades() {
     const daysLeft = Math.max(0, Math.ceil((t.expiresAt - Date.now()) / 86400000));
     const kindLabel = t.kind === 'want' ? 'Want to Buy' : 'Trade Offer';
     const statusChip = t.status === 'open' ? `<span class="trade-status trade-status-open">Open</span>` : t.status === 'pending' ? `<span class="trade-status trade-status-pending">Pending</span>` : t.status === 'expired' ? `<span class="trade-status trade-status-expired">Expired</span>` : `<span class="trade-status trade-status-cancelled">Cancelled</span>`;
-    const cardsHtml = side => (t[side] || []).map(c => `<div class="trade-card-small ${rarityClass(c.rarity)}" style="border-color:${RARITIES[c.rarity] ? RARITIES[c.rarity].color : ''}">${tradeCardImg(c)}${c.edition ? `<span class="trade-edition-badge ed-${c.edition.toLowerCase()}">${escapeHtml(c.edition)}</span>` : ''}<div class="trade-card-name">${escapeHtml(c.name)}</div></div>`).join('') || '<span class="trade-empty">none</span>';
+    const cardsHtml = side => (t[side] || []).map(c => `<div class="trade-card-small ${rarityClass(c.rarity)}" style="border-color:${RARITIES[c.rarity] ? RARITIES[c.rarity].color : ''}">${tradeCardImg(c)}${editionBadgesHtmlFor(c.edition)}<div class="trade-card-name">${escapeHtml(c.name)}</div></div>`).join('') || '<span class="trade-empty">none</span>';
     let actions = '';
     if (canRespond) actions = `<button class="btn btn-outline trade-respond-btn" data-id="${escapeHtml(t.id)}">Propose Trade</button>`;
     else if (isPendingMine) actions = `<button class="btn btn-outline trade-confirm-btn" data-id="${escapeHtml(t.id)}">Confirm Trade</button> <button class="btn btn-outline trade-decline-btn" data-id="${escapeHtml(t.id)}">Decline</button>`;
@@ -2461,9 +2518,9 @@ async function openTradeRespond(tradeId) {
         <div class="trade-respond-kind">${t.kind === 'want' ? 'Want to Buy' : 'Trade Offer'}</div>
       </div>
       <div class="trade-sides">
-        <div class="trade-side"><div class="trade-side-label">They Offer</div>${(t.offering || []).map(c => `<div class="trade-card-small ${rarityClass(c.rarity)}" style="border-color:${RARITIES[c.rarity] ? RARITIES[c.rarity].color : ''}">${tradeCardImg(c)}${c.edition ? `<span class="trade-edition-badge ed-${c.edition.toLowerCase()}">${escapeHtml(c.edition)}</span>` : ''}<div class="trade-card-name">${escapeHtml(c.name)}</div></div>`).join('') || '<span class="trade-empty">none</span>'}</div>
+        <div class="trade-side"><div class="trade-side-label">They Offer</div>${(t.offering || []).map(c => `<div class="trade-card-small ${rarityClass(c.rarity)}" style="border-color:${RARITIES[c.rarity] ? RARITIES[c.rarity].color : ''}">${tradeCardImg(c)}${editionBadgesHtmlFor(c.edition)}<div class="trade-card-name">${escapeHtml(c.name)}</div></div>`).join('') || '<span class="trade-empty">none</span>'}</div>
         <div class="trade-arrow"><-></div>
-        <div class="trade-side"><div class="trade-side-label">They Want</div>${(t.wanting || []).map(c => `<div class="trade-card-small ${rarityClass(c.rarity)}" style="border-color:${RARITIES[c.rarity] ? RARITIES[c.rarity].color : ''}">${tradeCardImg(c)}${c.edition ? `<span class="trade-edition-badge ed-${c.edition.toLowerCase()}">${escapeHtml(c.edition)}</span>` : ''}<div class="trade-card-name">${escapeHtml(c.name)}</div></div>`).join('') || '<span class="trade-empty">none</span>'}</div>
+        <div class="trade-side"><div class="trade-side-label">They Want</div>${(t.wanting || []).map(c => `<div class="trade-card-small ${rarityClass(c.rarity)}" style="border-color:${RARITIES[c.rarity] ? RARITIES[c.rarity].color : ''}">${tradeCardImg(c)}${editionBadgesHtmlFor(c.edition)}<div class="trade-card-name">${escapeHtml(c.name)}</div></div>`).join('') || '<span class="trade-empty">none</span>'}</div>
       </div>
       <div class="trade-respond-pick">
         <div class="trade-respond-pick-label">Your cards to offer in return</div>
@@ -2510,12 +2567,12 @@ function applyTradeLocally(tradeId) {
   // cards I give = responderOffer (if I'm responder) or offering (if I'm poster)
   const iGive = isPoster ? (t.offering || []) : (t.responderOffer || []);
   const iGet = isPoster ? (t.responderOffer || []) : (t.offering || []);
-  // remove iGive from collection (by name+edition), add iGet
+  // remove iGive from collection (by name+edition set), add iGet
   const giveCounts = {};
-  for (const c of iGive) { const k = c.name + '|' + c.edition; giveCounts[k] = (giveCounts[k] || 0) + 1; }
+  for (const c of iGive) { const k = c.name + '|' + (c.edition || ''); giveCounts[k] = (giveCounts[k] || 0) + 1; }
   const remaining = [];
   for (const c of state.collection) {
-    const k = c.name + '|' + c.edition;
+    const k = c.name + '|' + editionsKey(c);
     if (giveCounts[k] > 0) { giveCounts[k]--; }
     else remaining.push(c);
   }
@@ -2561,12 +2618,12 @@ async function submitLeaderboardStats() {
   const best = top ? {
     name: top.card.name,
     rarity: top.card.rarity,
-    edition: top.card.edition || '',
+    edition: editionsKey(top.card),
     type: top.card.type || '',
     img: top.card.img || '',
   } : null;
   try {
-    const r = await fetch(`${DISCORD_API_BASE}/api/discord/leaderboard/report`, {
+    const r = await discordFetch(`${DISCORD_API_BASE}/api/discord/leaderboard/report`, {
       method: 'POST', credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -2589,9 +2646,11 @@ async function submitLeaderboardStats() {
 async function renderLeaderboard() {
   const list = $('#leaderboard-list');
   if (!list) return;
+  // Make sure the friends list is loaded so rows can be flagged (friend).
+  if (typeof loadFriends === 'function' && discordOAuthUser && discordFriends === null) loadFriends();
   let entries = [];
   try {
-    const r = await fetch(`${DISCORD_API_BASE}/api/discord/leaderboard`, { credentials: 'include' });
+    const r = await discordFetch(`${DISCORD_API_BASE}/api/discord/leaderboard`, { credentials: 'include' });
     if (!r.ok) throw new Error('bad status');
     entries = ((await r.json()).leaderboard) || [];
   } catch (e) {
@@ -2616,6 +2675,7 @@ async function renderLeaderboard() {
   list.innerHTML = entries.map((e, i) => {
     const rank = i + 1;
     const medal = `#${rank}`;
+    const isFriend = Array.isArray(discordFriends) && discordFriends.some(f => f.id === e.id);
     const rawAvatar = e.avatar || '';
     const avatarUrl = rawAvatar && !/^https?:\/\//.test(rawAvatar)
       ? `https://cdn.discordapp.com/avatars/${e.id}/${rawAvatar}.png?size=128` : rawAvatar;
@@ -2625,19 +2685,19 @@ async function renderLeaderboard() {
     const bestHtml = e.best ? `
       <div class="collection-card ${rarityClass(e.best.rarity)} leaderboard-best-card" style="border-color:${RARITIES[e.best.rarity] ? RARITIES[e.best.rarity].color : ''}">
         ${cardArtHtml(e.best.rarity, e.best.type, e.best.img)}
-        ${editionBadgeHtml(e.best.edition || undefined)}
+        ${editionBadgesHtmlFor(e.best.edition)}
       </div>
       <div class="leaderboard-best-name">${escapeHtml(e.best.name)}</div>
-      <div class="leaderboard-best-sub">${escapeHtml(e.best.rarity)}${e.best.edition ? ' | ' + escapeHtml(e.best.edition) : ''}</div>`
+      <div class="leaderboard-best-sub">${escapeHtml(e.best.rarity)}${e.best.edition ? ' | ' + escapeHtml(e.best.edition.split('+').join(' + ')) : ''}</div>`
       : '<div class="leaderboard-best-none">No pulls yet</div>';
     const tagsRaw = achievementTagsHtml(e.achievements);
     const tagsHtml = tagsRaw ? `<div class="leaderboard-tags">${tagsRaw}</div>` : '';
     return `
-    <div class="leaderboard-row${e.id === myId ? ' leaderboard-me' : ''}" data-player-id="${escapeHtml(e.id)}" title="View profile">
+    <div class="leaderboard-row${e.id === myId ? ' leaderboard-me' : ''}${isFriend ? ' leaderboard-friend' : ''}" data-player-id="${escapeHtml(e.id)}" title="View profile">
       <div class="leaderboard-rank${rank <= 3 ? ' leaderboard-rank-' + rank : ''}">${medal}</div>
       ${avatarHtml}
       <div class="leaderboard-main">
-        <div class="leaderboard-name">@${escapeHtml(e.username)}${e.id === myId ? ' <span class="leaderboard-you">(you)</span>' : ''}</div>
+        <div class="leaderboard-name">@${escapeHtml(e.username)}${e.id === myId ? ' <span class="leaderboard-you">(you)</span>' : ''}${isFriend ? ' <span class="leaderboard-you">(friend)</span>' : ''}</div>
         ${tagsHtml}
         <div class="leaderboard-stats">
           <span>Account Value <strong>${Number(e.value || 0).toLocaleString()}</strong></span>
@@ -2690,7 +2750,7 @@ function renderPlayerProfile(p) {
       <div class="player-profile-best">
         <div class="collection-card ${rarityClass(p.best.rarity)}" style="border-color:${RARITIES[p.best.rarity] ? RARITIES[p.best.rarity].color : ''}">
           ${cardArtHtml(p.best.rarity, p.best.type, p.best.img)}
-          ${editionBadgeHtml(p.best.edition || undefined)}
+          ${editionBadgesHtmlFor(p.best.edition)}
           <div class="card-name">${escapeHtml(p.best.name)}</div>
           <div class="card-type">${escapeHtml(p.best.type || '')} | ${escapeHtml(p.best.rarity)}</div>
         </div>
@@ -2766,7 +2826,7 @@ async function openPlayerProfile(userId) {
   content.innerHTML = '<p class="account-note">Loading...</p>';
   let profile = null;
   try {
-    const r = await fetch(`${DISCORD_API_BASE}/api/discord/profile/${encodeURIComponent(userId)}`, { credentials: 'include' });
+    const r = await discordFetch(`${DISCORD_API_BASE}/api/discord/profile/${encodeURIComponent(userId)}`, { credentials: 'include' });
     if (r.ok) profile = (await r.json()).profile;
   } catch (e) { /* fall through to the error message below */ }
   if (!profile) {
@@ -2948,7 +3008,7 @@ function grantCardToActiveAccount() {
   copies = Math.min(999, copies);
   const ts = Date.now();
   for (let i = 0; i < copies; i++) {
-    state.collection.push({ ...card, edition, pulledAt: ts });
+    state.collection.push({ ...card, editions: edition ? [edition] : [], edition: edition || '', pulledAt: ts });
   }
   save();
   renderCollection(activeFilter);
@@ -3415,7 +3475,7 @@ function recoverPendingDrawnCards() {
 function compareCardQuality(a, b) {
   const rarityDiff = (RARITY_RANK[a.rarity] ?? 99) - (RARITY_RANK[b.rarity] ?? 99);
   if (rarityDiff) return rarityDiff;
-  const editionDiff = (EDITION_RANK[a.edition] ?? 5) - (EDITION_RANK[b.edition] ?? 5);
+  const editionDiff = bestEditionRank(a) - bestEditionRank(b);
   if (editionDiff) return editionDiff;
   return sellValue(b) - sellValue(a);
 }
@@ -3487,16 +3547,17 @@ async function openPacks(packCount, free = false) {
 
   // Signed rolls must claim a copy from the server-side stock; when a card's
   // stock is out, that card becomes Golden instead (see claimSignedCopy).
-  const signedDraws = drawn.filter(c => c.edition === 'Signed');
+  // This happens silently - the player is not notified.
+  const signedDraws = drawn.filter(c => editionsOf(c).includes('Signed'));
   if (signedDraws.length) {
     const results = await Promise.all(signedDraws.map(c => claimSignedCopy(c.id)));
-    let downgraded = 0;
-    signedDraws.forEach((c, i) => { if (!results[i]) { c.edition = 'Golden'; downgraded++; } });
-    if (downgraded) {
-      showToast(downgraded === 1
-        ? 'Signed stock ran out - that card became Golden instead!'
-        : `Signed stock ran out - ${downgraded} cards became Golden instead!`, 'warn');
-    }
+    signedDraws.forEach((c, i) => {
+      if (!results[i]) {
+        const list = editionsOf(c).filter(e => e !== 'Signed');
+        if (!list.includes('Golden')) list.push('Golden');
+        c.editions = list;
+      }
+    });
   }
 
   if (freezeDiscarded > 0) {
