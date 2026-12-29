@@ -2366,6 +2366,19 @@ function tradePickerSideCards() {
   return [];
 }
 
+// All pool cards x every edition (Standard, Foil, Holo, FullArt, Golden, Signed) -
+// used when picking cards the player WANTS to receive (not cards they own).
+function tradePoolVariants() {
+  const out = [];
+  for (const c of activePool()) {
+    const base = { name: c.name, rarity: c.rarity, type: c.type || '', img: c.img || '' };
+    for (const e of ['', ...EDITION_ORDER]) {
+      out.push({ ...base, edition: e });
+    }
+  }
+  return out.sort((a, b) => (RARITY_RANK[a.rarity] ?? 99) - (RARITY_RANK[b.rarity] ?? 99) || a.name.localeCompare(b.name));
+}
+
 function openTradeCardPicker(mode) {
   tradePickerMode = mode;
   tradePickerSel = {};
@@ -2396,7 +2409,7 @@ function renderTradeCardPicker() {
   const search = (($('#trade-picker-search') && $('#trade-picker-search').value) || '').trim().toLowerCase();
   const rf = ($('#trade-picker-rarity-filter') && $('#trade-picker-rarity-filter').value) || 'all';
   const ef = ($('#trade-picker-edition-filter') && $('#trade-picker-edition-filter').value) || 'all';
-  const variants = getOwnedVariants().filter(v => {
+  const variants = (tradePickerMode === 'wanting' ? tradePoolVariants() : getOwnedVariants()).filter(v => {
     if (rf !== 'all' && v.rarity !== rf) return false;
     if (ef === 'standard') { if (v.edition) return false; }
     else if (ef !== 'all') { if (!v.edition || !v.edition.split('+').includes(ef)) return false; }
@@ -2417,7 +2430,7 @@ function renderTradeCardPicker() {
     return `<div class="collection-card picker-card${sel > 0 ? ' selected' : ''}" data-key="${escapeHtml(key)}" style="border-color:${rarityColor}">
       ${cardArtHtml(v.rarity, v.type, v.img)}
       ${editionBadgeHtml(v.edition ? v.edition.split('+') : [])}
-      <div class="picker-card-count">x${v.count}</div>
+      ${tradePickerMode !== 'wanting' ? `<div class="picker-card-count">x${v.count}</div>` : ''}
       ${sel > 0 ? `<div class="picker-card-sel">${sel}</div>` : ''}
       <div class="card-name">${escapeHtml(v.name)}</div>
       <div class="card-type">${escapeHtml(v.type || '')}</div>
@@ -2429,8 +2442,9 @@ function renderTradeCardPicker() {
       const v = variants.find(x => (x.name + '|' + (x.edition || '')) === key);
       if (!v) return;
       const cur = tradePickerSel[key] || 0;
-      // click cycles: add one copy up to owned count, then back to 0
-      const next = cur >= v.count ? 0 : cur + 1;
+      const max = tradePickerMode === 'wanting' ? 9 : (v.count || 0);
+      // click cycles: add one copy up to max, then back to 0
+      const next = cur >= max ? 0 : cur + 1;
       if (next === 0) delete tradePickerSel[key]; else tradePickerSel[key] = next;
       renderTradeCardPicker();
     });
@@ -2439,12 +2453,13 @@ function renderTradeCardPicker() {
 
 function confirmTradeCardPicker() {
   const mode = tradePickerMode;
-  const owned = getOwnedVariants();
   const picked = [];
   for (const [key, count] of Object.entries(tradePickerSel)) {
-    const v = owned.find(x => (x.name + '|' + (x.edition || '')) === key);
+    const pool = tradePickerMode === 'wanting' ? tradePoolVariants() : getOwnedVariants();
+    const v = pool.find(x => (x.name + '|' + (x.edition || '')) === key);
     if (!v) continue;
-    for (let i = 0; i < Math.min(count, v.count); i++) picked.push({ name: v.name, edition: v.edition || '', rarity: v.rarity, type: v.type, img: v.img });
+    const n = tradePickerMode === 'wanting' ? count : Math.min(count, v.count || 0);
+    for (let i = 0; i < n; i++) picked.push({ name: v.name, edition: v.edition || '', rarity: v.rarity, type: v.type, img: v.img });
   }
   if (mode === 'offering') tradeOffering = picked;
   else if (mode === 'wanting') tradeWanting = picked;
@@ -2471,6 +2486,13 @@ function wireTradeChipRemovers(root) {
   root.querySelectorAll('.trade-chip-rem').forEach(b => {
     b.addEventListener('click', () => removeTradeChip(b.dataset.side, b.dataset.name, b.dataset.edition));
   });
+}
+
+// True if `sel` contains at least one copy of every card in `needed` (name+edition).
+function coversNeeded(sel, needed) {
+  const counts = {};
+  for (const c of sel) { const k = c.name + '|' + (c.edition || ''); counts[k] = (counts[k] || 0) + 1; }
+  return needed.every(c => (counts[c.name + '|' + (c.edition || '')] || 0) >= 1);
 }
 
 /* ---------- Post-listing modal (centered) ---------- */
@@ -2530,12 +2552,16 @@ function renderTradeRespondModal() {
   const t = trades.find(x => x.id === respondingTradeId);
   const content = $('#trade-respond-content');
   if (!t || !content) return;
+  const wanted = t.wanting || [];
+  const wantedChips = wanted.length ? `<div class="trade-respond-required">They want: ${tradeChipsHtml(wanted, 'wanting')}</div>` : '';
   const chips = tradeChipsHtml(tradeRespondSel, 'respond');
+  const canCover = coversNeeded(tradeRespondSel, wanted);
   content.innerHTML = `
     <div class="trade-respond-header">
       <div class="trade-respond-poster">From @${escapeHtml(t.posterName || 'player')}</div>
       <div class="trade-respond-kind">${t.kind === 'want' ? 'Want to Buy' : 'Trade Offer'}</div>
     </div>
+    ${wantedChips}
     <div class="trade-sides">
       <div class="trade-side"><div class="trade-side-label">They Offer</div>${(t.offering || []).map(c => `<div class="trade-card-small ${rarityClass(c.rarity)}" style="border-color:${RARITIES[c.rarity] ? RARITIES[c.rarity].color : ''}">${tradeCardImg(c)}${editionBadgesHtmlFor(c.edition)}<div class="trade-card-name">${escapeHtml(c.name)}</div></div>`).join('') || '<span class="trade-empty">none</span>'}</div>
       <div class="trade-arrow"><-></div>
@@ -2548,7 +2574,7 @@ function renderTradeRespondModal() {
     </div>
     <div class="trade-respond-actions">
       <button class="btn btn-outline" id="trade-respond-cancel-btn">Cancel</button>
-      <button class="btn" id="trade-respond-propose-btn" ${tradeRespondSel.length ? '' : 'disabled'}>Propose Trade</button>
+      <button class="btn" id="trade-respond-propose-btn" ${canCover ? '' : 'disabled'}>Propose Trade</button>
     </div>
   `;
   wireTradeChipRemovers(content);
@@ -2558,6 +2584,7 @@ function renderTradeRespondModal() {
   if (cancelBtn) cancelBtn.onclick = closeTradeRespondModal;
   const proposeBtn = $('#trade-respond-propose-btn');
   if (proposeBtn) proposeBtn.onclick = async () => {
+    if (!coversNeeded(tradeRespondSel, wanted)) { showToast('You must include the cards they want in your offer.', 'warn'); return; }
     const offering = tradeRespondSel.map(c => ({ name: c.name, rarity: c.rarity, edition: c.edition, type: c.type, img: c.img }));
     try {
       const r = await fetch(`${DISCORD_API_BASE}/api/discord/trades/${encodeURIComponent(respondingTradeId)}/respond`, {
@@ -2576,6 +2603,13 @@ function renderTradeRespondModal() {
 async function openTradeRespond(tradeId) {
   const t = trades.find(x => x.id === tradeId);
   if (!t) return;
+  // Other players can only respond (accept) if they own the cards the poster wants.
+  const ownedKeys = new Set(getOwnedVariants().map(v => v.name + '|' + v.edition));
+  const missing = (t.wanting || []).filter(c => !ownedKeys.has(c.name + '|' + (c.edition || '')));
+  if (missing.length) {
+    showToast('You do not own the cards they want: ' + missing.map(c => `${c.name} (${c.edition || 'Standard'})`).join(', '), 'warn');
+    return;
+  }
   respondingTradeId = tradeId;
   tradeRespondSel = [];
   renderTradeRespondModal();
