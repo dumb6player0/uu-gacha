@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>UU Gacha</title>
-  <link rel="stylesheet" href="style.css?v=78" />
+  <link rel="stylesheet" href="style.css?v=79" />
 </head>
 <body>
   <div class="game-container">
@@ -67,7 +67,7 @@
                 <button class="qty-btn" id="qty-minus">-</button>
                 <span class="qty-value" id="qty-value">5</span>
                 <button class="qty-btn" id="qty-plus">+</button>
-                <input type="number" id="qty-input" min="1" max="20" value="5" />
+                <input type="number" id="qty-input" min="1" max="50" value="5" />
                 <span class="qty-cost" id="qty-cost">5 packs | 500 <img class="gem-icon" src="assets/diamond.png" alt="gems" /></span>
                 <button class="bulk-all-btn" id="bulk-all-btn" type="button">Bulk All</button>
               </div>
@@ -203,30 +203,11 @@
           <button class="trades-tab" data-tab="pending">Awaiting My Confirm</button>
         </div>
 
-        <!-- Post a listing -->
+        <!-- Post a listing (opens the centered post menu) -->
         <div class="trades-card trades-post">
           <h3>Post a Listing</h3>
-          <div class="trade-form-row">
-            <label>Kind</label>
-            <select id="trade-kind">
-              <option value="offer">Trade Offer (cards I give <-> cards I want)</option>
-              <option value="want">Want to Buy (cards I'm looking for)</option>
-            </select>
-          </div>
-          <div class="trade-form-row">
-            <label>Cards I'm Offering</label>
-            <div class="trade-picker" id="trade-offering-picker"></div>
-            <button class="btn btn-outline" id="trade-add-offering">+ Add a card from my collection</button>
-            <div class="trade-picker-hint">Pick cards you own to offer. Leave empty to post a want-to-buy.</div>
-          </div>
-          <div class="trade-form-row">
-            <label>Cards I Want</label>
-            <div class="trade-picker" id="trade-wanting-picker"></div>
-            <button class="btn btn-outline" id="trade-add-wanting">+ Add a card I want</button>
-            <div class="trade-picker-hint">Cards you'd like to receive in return.</div>
-          </div>
-          <button class="btn" id="trade-post-btn">Post Listing</button>
-          <div class="trade-post-note" id="trade-post-note"></div>
+          <p class="account-note">Post trade offers and want-to-buys. Listings expire after 5 days.</p>
+          <button class="btn" id="trade-post-open-btn">Post Listing</button>
         </div>
 
         <!-- Listings -->
@@ -250,6 +231,70 @@
     <div class="player-profile-dialog">
       <button class="pack-nav-btn card-detail-close" id="trade-respond-close-btn" title="Close">x</button>
       <div id="trade-respond-content"><p class="account-note">Loading...</p></div>
+    </div>
+  </div>
+
+  <!-- Post a listing modal (centered) -->
+  <div id="trade-post-modal" class="card-detail-modal" style="display:none;">
+    <div class="player-profile-dialog trade-post-dialog">
+      <button class="pack-nav-btn card-detail-close" id="trade-post-close-btn" title="Close">x</button>
+      <h3 class="trade-post-title">Post a Listing</h3>
+      <div class="trade-form-row">
+        <label>Kind</label>
+        <select id="trade-post-kind">
+          <option value="offer">Trade Offer (cards I give <-> cards I want)</option>
+          <option value="want">Want to Buy (cards I'm looking for)</option>
+        </select>
+      </div>
+      <div class="trade-form-row" id="trade-post-offering-row">
+        <label>Cards I'm Offering</label>
+        <div id="trade-post-offering-selected" class="trade-selected"><span class="trade-empty">none</span></div>
+        <button class="btn btn-outline" id="trade-post-add-offering">+ Add a card from my collection</button>
+        <div class="trade-picker-hint">Pick cards you own to offer. Leave empty to post a want-to-buy.</div>
+      </div>
+      <div class="trade-form-row">
+        <label>Cards I Want</label>
+        <div id="trade-post-wanting-selected" class="trade-selected"><span class="trade-empty">none</span></div>
+        <button class="btn btn-outline" id="trade-post-add-wanting">+ Add a card I want</button>
+        <div class="trade-picker-hint">Cards you'd like to receive in return.</div>
+      </div>
+      <div class="trade-post-note" id="trade-post-note"></div>
+      <div class="trade-post-actions">
+        <button class="btn" id="trade-post-submit-btn">Post Listing</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Choose cards popup (centered, collection-style card grid) -->
+  <div id="trade-card-picker-modal" class="card-detail-modal" style="display:none;">
+    <div class="player-profile-dialog trade-picker-dialog">
+      <button class="pack-nav-btn card-detail-close" id="trade-picker-close-btn" title="Close">x</button>
+      <div class="trade-picker-top">
+        <input type="text" id="trade-picker-search" placeholder="Search cards..." />
+        <select id="trade-picker-rarity-filter">
+          <option value="all">Any rarity</option>
+          <option value="Common">Common</option>
+          <option value="Uncommon">Uncommon</option>
+          <option value="Rare">Rare</option>
+          <option value="Epic">Epic</option>
+          <option value="Legendary">Legendary</option>
+          <option value="Mythic">Mythic</option>
+        </select>
+        <select id="trade-picker-edition-filter">
+          <option value="all">Any edition</option>
+          <option value="standard">Standard</option>
+          <option value="Foil">Foil</option>
+          <option value="Holo">Holo</option>
+          <option value="FullArt">FullArt</option>
+          <option value="Golden">Golden</option>
+          <option value="Signed">Signed</option>
+        </select>
+      </div>
+      <div id="trade-picker-grid" class="trade-picker-grid"></div>
+      <div class="trade-picker-bottom">
+        <button class="btn btn-outline" id="trade-picker-exit-btn">Exit</button>
+        <button class="btn" id="trade-picker-confirm-btn">Confirm</button>
+      </div>
     </div>
   </div>
 
@@ -548,6 +593,6 @@
   </div>
 
   <script src="config.js?v=1"></script>
-  <script src="script.js?v=80"></script>
+  <script src="script.js?v=82"></script>
 </body>
 </html>

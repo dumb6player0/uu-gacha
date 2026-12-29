@@ -9,7 +9,8 @@
 const STARTER_GEMS = 500;
 const PACK_COST = 100;
 const PACK_SIZE = 5;
-const BULK_MIN = 1;            // min packs for bulk open (no hard max - limited only by your gems)
+const BULK_MIN = 1;            // min packs for bulk open
+const BULK_MAX = 50;           // hard max packs per bulk open (also caps the Bulk All button)
 const BULK_DEFAULT = 5;
 const GEM_CAP = 5000;
 const REGEN_INTERVAL_MS = 10000; // 1 gem every 10 seconds
@@ -1530,7 +1531,7 @@ function save() {
    The save itself still lives in this browser (localStorage); Discord is
    used purely to verify/link identity via OAuth (see below). */
 function applyStateToUI() {
-  bulkQty = state.bulkQty || BULK_DEFAULT;
+  bulkQty = Math.max(BULK_MIN, Math.min(BULK_MAX, state.bulkQty || BULK_DEFAULT));
   bulkControlsVisible = false;
   $('#bulk-controls').style.display = 'none';
   showView('main'); // leave any reveal/accounts/admin page behind
@@ -2321,6 +2322,8 @@ function closeTradesPage() {
   showView('main');
   history.replaceState(null, '', location.pathname + location.search);
   closeTradeRespondModal();
+  closeTradePostModal();
+  closeTradeCardPicker();
 }
 
 let tradesTab = 'browse';
@@ -2350,47 +2353,241 @@ function getOwnedVariants() {
 }
 
 let tradeOffering = [], tradeWanting = [];
+let tradeRespondSel = [];
 
-function renderTradePicker(pickerId, cards) {
-  const el = document.getElementById(pickerId);
-  if (!el) return;
-  const variants = getOwnedVariants();
-  const already = new Set(cards.map(c => c.name + '|' + c.edition));
-  let html = '<div class="trade-picker-row"><select class="trade-picker-select" id="picker-select-' + pickerId + '">';
-  for (const v of variants) {
-    const disabled = already.has(v.name + '|' + v.edition);
-    html += `<option value="${escapeHtml(v.name)}||${escapeHtml(v.edition)}" ${disabled ? 'disabled' : ''}>${escapeHtml(v.name)} ${v.edition ? '(' + escapeHtml(v.edition) + ')' : ''} x${v.count}</option>`;
+/* ---------- Card picker popup (centered, collection-style cards) ---------- */
+let tradePickerMode = ''; // 'offering' | 'wanting' | 'respond'
+let tradePickerSel = {};  // 'name|edition' key -> count selected
+
+function tradePickerSideCards() {
+  if (tradePickerMode === 'offering') return tradeOffering;
+  if (tradePickerMode === 'wanting') return tradeWanting;
+  if (tradePickerMode === 'respond') return tradeRespondSel;
+  return [];
+}
+
+function openTradeCardPicker(mode) {
+  tradePickerMode = mode;
+  tradePickerSel = {};
+  for (const c of tradePickerSideCards()) {
+    const k = c.name + '|' + (c.edition || '');
+    tradePickerSel[k] = (tradePickerSel[k] || 0) + 1;
   }
-  html += '</select> <input type="number" id="picker-qty-' + pickerId + '" min="1" value="1" style="width:44px" /> <button class="btn btn-outline trade-picker-add" id="picker-add-' + pickerId + '">Add</button></div>';
-  html += '<div class="trade-selected">';
-  for (const c of cards) {
-    html += `<span class="trade-chip">${escapeHtml(c.name)}${c.edition ? ' (' + escapeHtml(c.edition) + ')' : ''} <button class="trade-chip-rem" data-name="${escapeHtml(c.name)}" data-edition="${escapeHtml(c.edition || '')}">x</button></span>`;
+  const search = $('#trade-picker-search');
+  if (search) search.value = '';
+  const rf = $('#trade-picker-rarity-filter');
+  if (rf) rf.value = 'all';
+  const ef = $('#trade-picker-edition-filter');
+  if (ef) ef.value = 'all';
+  const modal = $('#trade-card-picker-modal');
+  if (modal) modal.style.display = 'flex';
+  renderTradeCardPicker();
+}
+
+function closeTradeCardPicker() {
+  const modal = $('#trade-card-picker-modal');
+  if (modal) modal.style.display = 'none';
+  tradePickerMode = '';
+}
+
+function renderTradeCardPicker() {
+  const grid = $('#trade-picker-grid');
+  if (!grid) return;
+  const search = (($('#trade-picker-search') && $('#trade-picker-search').value) || '').trim().toLowerCase();
+  const rf = ($('#trade-picker-rarity-filter') && $('#trade-picker-rarity-filter').value) || 'all';
+  const ef = ($('#trade-picker-edition-filter') && $('#trade-picker-edition-filter').value) || 'all';
+  const variants = getOwnedVariants().filter(v => {
+    if (rf !== 'all' && v.rarity !== rf) return false;
+    if (ef === 'standard') { if (v.edition) return false; }
+    else if (ef !== 'all') { if (!v.edition || !v.edition.split('+').includes(ef)) return false; }
+    if (search) {
+      const hay = (v.name + ' ' + v.rarity + ' ' + (v.type || '') + ' ' + (v.edition || '')).toLowerCase();
+      if (!hay.includes(search)) return false;
+    }
+    return true;
+  });
+  if (!variants.length) {
+    grid.innerHTML = '<p class="trade-picker-empty">No cards match.</p>';
+    return;
   }
-  html += '</div>';
-  el.innerHTML = html;
-  const addBtn = $('#picker-add-' + pickerId);
-  if (addBtn) {
-    addBtn.onclick = () => {
-      const sel = $('#picker-select-' + pickerId);
-      const qty = Math.max(1, Math.floor(Number($('#picker-qty-' + pickerId).value) || 1));
-      if (!sel) return;
-      const [name, edition] = sel.value.split('||');
-      const variant = getOwnedVariants().find(v => v.name === name && v.edition === edition);
-      if (!variant) return;
-      const max = Math.min(qty, variant.count);
-      for (let i = 0; i < max; i++) cards.push({ name: variant.name, edition: variant.edition || '', rarity: variant.rarity, type: variant.type, img: variant.img });
-      $('#picker-qty-' + pickerId).value = 1;
-      renderTradePicker(pickerId, cards);
-    };
-  }
-  el.querySelectorAll('.trade-chip-rem').forEach(b => {
-    b.addEventListener('click', () => {
-      const name = b.dataset.name, edition = b.dataset.edition;
-      const i = cards.findIndex(c => c.name === name && c.edition === edition);
-      if (i >= 0) cards.splice(i, 1);
-      renderTradePicker(pickerId, cards);
+  grid.innerHTML = variants.map(v => {
+    const key = v.name + '|' + (v.edition || '');
+    const sel = tradePickerSel[key] || 0;
+    const rarityColor = RARITIES[v.rarity] ? RARITIES[v.rarity].color : '';
+    return `<div class="collection-card picker-card${sel > 0 ? ' selected' : ''}" data-key="${escapeHtml(key)}" style="border-color:${rarityColor}">
+      ${cardArtHtml(v.rarity, v.type, v.img)}
+      ${editionBadgeHtml(v.edition ? v.edition.split('+') : [])}
+      <div class="picker-card-count">x${v.count}</div>
+      ${sel > 0 ? `<div class="picker-card-sel">${sel}</div>` : ''}
+      <div class="card-name">${escapeHtml(v.name)}</div>
+      <div class="card-type">${escapeHtml(v.type || '')}</div>
+    </div>`;
+  }).join('');
+  grid.querySelectorAll('.picker-card').forEach(el => {
+    el.addEventListener('click', () => {
+      const key = el.dataset.key;
+      const v = variants.find(x => (x.name + '|' + (x.edition || '')) === key);
+      if (!v) return;
+      const cur = tradePickerSel[key] || 0;
+      // click cycles: add one copy up to owned count, then back to 0
+      const next = cur >= v.count ? 0 : cur + 1;
+      if (next === 0) delete tradePickerSel[key]; else tradePickerSel[key] = next;
+      renderTradeCardPicker();
     });
   });
+}
+
+function confirmTradeCardPicker() {
+  const mode = tradePickerMode;
+  const owned = getOwnedVariants();
+  const picked = [];
+  for (const [key, count] of Object.entries(tradePickerSel)) {
+    const v = owned.find(x => (x.name + '|' + (x.edition || '')) === key);
+    if (!v) continue;
+    for (let i = 0; i < Math.min(count, v.count); i++) picked.push({ name: v.name, edition: v.edition || '', rarity: v.rarity, type: v.type, img: v.img });
+  }
+  if (mode === 'offering') tradeOffering = picked;
+  else if (mode === 'wanting') tradeWanting = picked;
+  else if (mode === 'respond') tradeRespondSel = picked;
+  closeTradeCardPicker();
+  if (mode === 'respond') renderTradeRespondModal();
+  else renderTradePostModal();
+}
+
+function removeTradeChip(side, name, edition) {
+  const arr = side === 'offering' ? tradeOffering : side === 'wanting' ? tradeWanting : tradeRespondSel;
+  const i = arr.findIndex(c => c.name === name && (c.edition || '') === (edition || ''));
+  if (i >= 0) arr.splice(i, 1);
+  if (side === 'respond') renderTradeRespondModal(); else renderTradePostModal();
+}
+
+function tradeChipsHtml(cards, side) {
+  if (!cards.length) return '<span class="trade-empty">none</span>';
+  return cards.map(c => `<span class="trade-chip">${escapeHtml(c.name)}${c.edition ? ' (' + escapeHtml(c.edition) + ')' : ''} <button class="trade-chip-rem" data-side="${side}" data-name="${escapeHtml(c.name)}" data-edition="${escapeHtml(c.edition || '')}">x</button></span>`).join('');
+}
+
+function wireTradeChipRemovers(root) {
+  if (!root) return;
+  root.querySelectorAll('.trade-chip-rem').forEach(b => {
+    b.addEventListener('click', () => removeTradeChip(b.dataset.side, b.dataset.name, b.dataset.edition));
+  });
+}
+
+/* ---------- Post-listing modal (centered) ---------- */
+function openTradePostModal() {
+  const kind = $('#trade-post-kind');
+  if (kind) kind.value = 'offer';
+  renderTradePostModal();
+  const modal = $('#trade-post-modal');
+  if (modal) modal.style.display = 'flex';
+}
+
+function closeTradePostModal() {
+  const modal = $('#trade-post-modal');
+  if (modal) modal.style.display = 'none';
+  $('#trade-post-note').textContent = '';
+}
+
+function syncTradePostKind() {
+  const kind = $('#trade-post-kind');
+  const row = $('#trade-post-offering-row');
+  if (!kind || !row) return;
+  row.style.display = kind.value === 'want' ? 'none' : '';
+}
+
+function renderTradePostModal() {
+  const offEl = $('#trade-post-offering-selected');
+  const wantEl = $('#trade-post-wanting-selected');
+  if (offEl) offEl.innerHTML = tradeChipsHtml(tradeOffering, 'offering');
+  if (wantEl) wantEl.innerHTML = tradeChipsHtml(tradeWanting, 'wanting');
+  wireTradeChipRemovers(offEl);
+  wireTradeChipRemovers(wantEl);
+  syncTradePostKind();
+}
+
+async function postTrade() {
+  const kind = $('#trade-post-kind').value;
+  const offering = tradeOffering.map(c => ({ name: c.name, rarity: c.rarity, edition: c.edition, type: c.type, img: c.img }));
+  const wanting = tradeWanting.map(c => ({ name: c.name, rarity: c.rarity, edition: c.edition, type: c.type, img: c.img }));
+  if (!offering.length && !wanting.length) { showToast('Add at least one card to offer or want.', 'warn'); return; }
+  try {
+    const r = await fetch(`${DISCORD_API_BASE}/api/discord/trades/create`, {
+      method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kind, offering, wanting }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { showToast(d.error || 'Could not post listing.', 'warn'); return; }
+    tradeOffering = []; tradeWanting = [];
+    renderTradePostModal();
+    closeTradePostModal();
+    fetchTrades();
+    showToast('Trade listing posted.', 'success');
+  } catch (e) { showToast('Could not reach the trading server.', 'warn'); }
+}
+
+/* ---------- Respond-to-trade modal (centered) ---------- */
+function renderTradeRespondModal() {
+  const t = trades.find(x => x.id === respondingTradeId);
+  const content = $('#trade-respond-content');
+  if (!t || !content) return;
+  const chips = tradeChipsHtml(tradeRespondSel, 'respond');
+  content.innerHTML = `
+    <div class="trade-respond-header">
+      <div class="trade-respond-poster">From @${escapeHtml(t.posterName || 'player')}</div>
+      <div class="trade-respond-kind">${t.kind === 'want' ? 'Want to Buy' : 'Trade Offer'}</div>
+    </div>
+    <div class="trade-sides">
+      <div class="trade-side"><div class="trade-side-label">They Offer</div>${(t.offering || []).map(c => `<div class="trade-card-small ${rarityClass(c.rarity)}" style="border-color:${RARITIES[c.rarity] ? RARITIES[c.rarity].color : ''}">${tradeCardImg(c)}${editionBadgesHtmlFor(c.edition)}<div class="trade-card-name">${escapeHtml(c.name)}</div></div>`).join('') || '<span class="trade-empty">none</span>'}</div>
+      <div class="trade-arrow"><-></div>
+      <div class="trade-side"><div class="trade-side-label">They Want</div>${(t.wanting || []).map(c => `<div class="trade-card-small ${rarityClass(c.rarity)}" style="border-color:${RARITIES[c.rarity] ? RARITIES[c.rarity].color : ''}">${tradeCardImg(c)}${editionBadgesHtmlFor(c.edition)}<div class="trade-card-name">${escapeHtml(c.name)}</div></div>`).join('') || '<span class="trade-empty">none</span>'}</div>
+    </div>
+    <div class="trade-respond-pick">
+      <div class="trade-respond-pick-label">Your cards to offer in return</div>
+      <div class="trade-selected">${chips}</div>
+      <button class="btn btn-outline" id="trade-respond-choose-btn">+ Choose cards from my collection</button>
+    </div>
+    <div class="trade-respond-actions">
+      <button class="btn btn-outline" id="trade-respond-cancel-btn">Cancel</button>
+      <button class="btn" id="trade-respond-propose-btn" ${tradeRespondSel.length ? '' : 'disabled'}>Propose Trade</button>
+    </div>
+  `;
+  wireTradeChipRemovers(content);
+  const chooseBtn = $('#trade-respond-choose-btn');
+  if (chooseBtn) chooseBtn.onclick = () => openTradeCardPicker('respond');
+  const cancelBtn = $('#trade-respond-cancel-btn');
+  if (cancelBtn) cancelBtn.onclick = closeTradeRespondModal;
+  const proposeBtn = $('#trade-respond-propose-btn');
+  if (proposeBtn) proposeBtn.onclick = async () => {
+    const offering = tradeRespondSel.map(c => ({ name: c.name, rarity: c.rarity, edition: c.edition, type: c.type, img: c.img }));
+    try {
+      const r = await fetch(`${DISCORD_API_BASE}/api/discord/trades/${encodeURIComponent(respondingTradeId)}/respond`, {
+        method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ offering }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { showToast(d.error || 'Could not propose trade.', 'warn'); return; }
+      closeTradeRespondModal();
+      showToast('Trade proposed - waiting for them to confirm.', 'success');
+      fetchTrades();
+    } catch (e) { showToast('Could not reach the trading server.', 'warn'); }
+  };
+}
+
+async function openTradeRespond(tradeId) {
+  const t = trades.find(x => x.id === tradeId);
+  if (!t) return;
+  respondingTradeId = tradeId;
+  tradeRespondSel = [];
+  renderTradeRespondModal();
+  const modal = $('#trade-respond-modal');
+  if (modal) modal.style.display = 'flex';
+}
+
+function closeTradeRespondModal() {
+  const modal = $('#trade-respond-modal');
+  if (modal) modal.style.display = 'none';
+  respondingTradeId = null;
+  tradeRespondSel = [];
 }
 
 async function fetchTrades() {
@@ -2466,28 +2663,6 @@ function renderTrades() {
   list.querySelectorAll('.trade-cancel-btn').forEach(b => b.addEventListener('click', () => respondTrade(b.dataset.id, 'cancel')));
 }
 
-async function postTrade() {
-  const kind = $('#trade-kind').value;
-  const offering = tradeOffering.map(c => ({ name: c.name, rarity: c.rarity, edition: c.edition, type: c.type, img: c.img }));
-  const wanting = tradeWanting.map(c => ({ name: c.name, rarity: c.rarity, edition: c.edition, type: c.type, img: c.img }));
-  if (!offering.length && !wanting.length) { showToast('Add at least one card to offer or want.', 'warn'); return; }
-  try {
-    const r = await fetch(`${DISCORD_API_BASE}/api/discord/trades/create`, {
-      method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ kind, offering, wanting }),
-    });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) { showToast(d.error || 'Could not post listing.', 'warn'); return; }
-    tradeOffering = []; tradeWanting = [];
-    renderTradePicker('trade-offering-picker', tradeOffering);
-    renderTradePicker('trade-wanting-picker', tradeWanting);
-    $('#trade-post-note').textContent = 'Listing posted!';
-    setTimeout(() => { $('#trade-post-note').textContent = ''; }, 2000);
-    fetchTrades();
-    showToast('Trade listing posted.', 'success');
-  } catch (e) { showToast('Could not reach the trading server.', 'warn'); }
-}
-
 async function respondTrade(tradeId, action) {
   try {
     const r = await fetch(`${DISCORD_API_BASE}/api/discord/trades/${encodeURIComponent(tradeId)}/${action}`, { method: 'POST', credentials: 'include' });
@@ -2500,63 +2675,6 @@ async function respondTrade(tradeId, action) {
       applyTradeLocally(tradeId);
     }
   } catch (e) { showToast('Could not reach the trading server.', 'warn'); }
-}
-
-async function openTradeRespond(tradeId) {
-  const t = trades.find(x => x.id === tradeId);
-  if (!t) return;
-  respondingTradeId = tradeId;
-  const meVariants = getOwnedVariants();
-  let responderSel = [];
-  const content = $('#trade-respond-content');
-  const modal = $('#trade-respond-modal');
-  const render = () => {
-    const chips = responderSel.map(c => `<span class="trade-chip">${escapeHtml(c.name)}${c.edition ? ' (' + escapeHtml(c.edition) + ')' : ''} <button class="trade-chip-rem" data-name="${escapeHtml(c.name)}" data-edition="${escapeHtml(c.edition || '')}">x</button></span>`).join('');
-    content.innerHTML = `
-      <div class="trade-respond-header">
-        <div class="trade-respond-poster">From @${escapeHtml(t.posterName || 'player')}</div>
-        <div class="trade-respond-kind">${t.kind === 'want' ? 'Want to Buy' : 'Trade Offer'}</div>
-      </div>
-      <div class="trade-sides">
-        <div class="trade-side"><div class="trade-side-label">They Offer</div>${(t.offering || []).map(c => `<div class="trade-card-small ${rarityClass(c.rarity)}" style="border-color:${RARITIES[c.rarity] ? RARITIES[c.rarity].color : ''}">${tradeCardImg(c)}${editionBadgesHtmlFor(c.edition)}<div class="trade-card-name">${escapeHtml(c.name)}</div></div>`).join('') || '<span class="trade-empty">none</span>'}</div>
-        <div class="trade-arrow"><-></div>
-        <div class="trade-side"><div class="trade-side-label">They Want</div>${(t.wanting || []).map(c => `<div class="trade-card-small ${rarityClass(c.rarity)}" style="border-color:${RARITIES[c.rarity] ? RARITIES[c.rarity].color : ''}">${tradeCardImg(c)}${editionBadgesHtmlFor(c.edition)}<div class="trade-card-name">${escapeHtml(c.name)}</div></div>`).join('') || '<span class="trade-empty">none</span>'}</div>
-      </div>
-      <div class="trade-respond-pick">
-        <div class="trade-respond-pick-label">Your cards to offer in return</div>
-        <div class="trade-picker" id="trade-respond-picker"></div>
-        <div class="trade-selected">${chips}</div>
-      </div>
-      <div class="trade-respond-actions">
-        <button class="btn btn-outline" id="trade-respond-cancel-btn">Cancel</button>
-        <button class="btn" id="trade-respond-propose-btn" ${!responderSel.length ? 'disabled' : ''}>Propose Trade</button>
-      </div>
-    `;
-    renderTradePicker('trade-respond-picker', responderSel);
-    $('#trade-respond-cancel-btn').onclick = closeTradeRespondModal;
-    $('#trade-respond-propose-btn').onclick = async () => {
-      const offering = responderSel.map(c => ({ name: c.name, rarity: c.rarity, edition: c.edition, type: c.type, img: c.img }));
-      try {
-        const r = await fetch(`${DISCORD_API_BASE}/api/discord/trades/${encodeURIComponent(tradeId)}/respond`, {
-          method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ offering }),
-        });
-        const d = await r.json().catch(() => ({}));
-        if (!r.ok) { showToast(d.error || 'Could not propose trade.', 'warn'); return; }
-        closeTradeRespondModal();
-        showToast('Trade proposed - waiting for them to confirm.', 'success');
-        fetchTrades();
-      } catch (e) { showToast('Could not reach the trading server.', 'warn'); }
-    };
-  };
-  modal.style.display = 'flex';
-  render();
-}
-
-function closeTradeRespondModal() {
-  const modal = $('#trade-respond-modal');
-  if (modal) modal.style.display = 'none';
-  respondingTradeId = null;
 }
 
 function applyTradeLocally(tradeId) {
@@ -2590,14 +2708,26 @@ function initTradesUI() {
   document.querySelectorAll('.trades-tab').forEach(b => {
     b.addEventListener('click', () => { tradesTab = b.dataset.tab; syncTradesTabs(); fetchTrades(); });
   });
-  $('#trade-add-offering')?.addEventListener('click', () => renderTradePicker('trade-offering-picker', tradeOffering));
-  $('#trade-add-wanting')?.addEventListener('click', () => renderTradePicker('trade-wanting-picker', tradeWanting));
-  $('#trade-post-btn')?.addEventListener('click', postTrade);
-  $('#trade-kind')?.addEventListener('change', () => {
-    const isWant = $('#trade-kind').value === 'want';
-    $('#trade-offering-picker').style.display = isWant ? 'none' : '';
-    $('#trade-wanting-picker').style.display = '';
-  });
+  const postOpen = $('#trade-post-open-btn');
+  if (postOpen) postOpen.addEventListener('click', openTradePostModal);
+  const postClose = $('#trade-post-close-btn');
+  if (postClose) postClose.addEventListener('click', closeTradePostModal);
+  const postSubmit = $('#trade-post-submit-btn');
+  if (postSubmit) postSubmit.addEventListener('click', postTrade);
+  const kindSel = $('#trade-post-kind');
+  if (kindSel) kindSel.addEventListener('change', renderTradePostModal);
+  $('#trade-post-add-offering')?.addEventListener('click', () => openTradeCardPicker('offering'));
+  $('#trade-post-add-wanting')?.addEventListener('click', () => openTradeCardPicker('wanting'));
+  const postModal = $('#trade-post-modal');
+  if (postModal) postModal.addEventListener('click', (e) => { if (e.target === postModal) closeTradePostModal(); });
+  $('#trade-picker-search')?.addEventListener('input', () => renderTradeCardPicker());
+  $('#trade-picker-rarity-filter')?.addEventListener('change', () => renderTradeCardPicker());
+  $('#trade-picker-edition-filter')?.addEventListener('change', () => renderTradeCardPicker());
+  $('#trade-picker-exit-btn')?.addEventListener('click', closeTradeCardPicker);
+  $('#trade-picker-close-btn')?.addEventListener('click', closeTradeCardPicker);
+  $('#trade-picker-confirm-btn')?.addEventListener('click', confirmTradeCardPicker);
+  const pickerModal = $('#trade-card-picker-modal');
+  if (pickerModal) pickerModal.addEventListener('click', (e) => { if (e.target === pickerModal) closeTradeCardPicker(); });
   $('#trade-search')?.addEventListener('input', () => renderTrades());
   $('#trade-filter-have')?.addEventListener('change', () => renderTrades());
   $('#trade-filter-want')?.addEventListener('change', () => renderTrades());
@@ -3397,7 +3527,7 @@ function importSave() {
       throw new Error('Invalid save');
     }
     Object.assign(state, data);
-    bulkQty = state.bulkQty || BULK_DEFAULT;
+    bulkQty = Math.max(BULK_MIN, Math.min(BULK_MAX, state.bulkQty || BULK_DEFAULT));
     save();
     renderCollection();
     updateBulkLabel();
@@ -3435,18 +3565,12 @@ function drawCardsForPack(pack) {
   return drawn;
 }
 
-/* ---------- Interrupted-open recovery + freeze safeguard ----------
+/* ---------- Interrupted-open recovery ----------
    Drawn cards are saved to localStorage the moment they're dealt. If the
    player refreshes (or the tab closes) while on the reveal page, the saved
    cards are auto-collected on the next load instead of being lost. The save
-   is cleared as soon as the cards are collected or sold.
-   Freeze safeguard: rendering hundreds/thousands of 3D flip cards can lock
-   up the page, so if one open draws more than FREEZE_CARD_LIMIT cards, only
-   the best FREEZE_KEEP_BEST_CARDS are kept (auto-collected, no reveal page)
-   and the rest are discarded. */
+   is cleared as soon as the cards are collected or sold. */
 const PENDING_DRAWN_KEY = 'gacha_pending_drawn_v1';
-const FREEZE_CARD_LIMIT = 250;
-const FREEZE_KEEP_BEST_CARDS = 100;
 
 function savePendingDrawnCards(cards) {
   try { localStorage.setItem(PENDING_DRAWN_KEY, JSON.stringify(cards)); } catch (e) { /* storage full/unavailable: recovery just won't apply */ }
@@ -3472,14 +3596,6 @@ function recoverPendingDrawnCards() {
   if (added) showToast(`Refreshed mid-open - automatically collected ${added} card${added === 1 ? '' : 's'} into your collection!`, 'success');
 }
 
-function compareCardQuality(a, b) {
-  const rarityDiff = (RARITY_RANK[a.rarity] ?? 99) - (RARITY_RANK[b.rarity] ?? 99);
-  if (rarityDiff) return rarityDiff;
-  const editionDiff = bestEditionRank(a) - bestEditionRank(b);
-  if (editionDiff) return editionDiff;
-  return sellValue(b) - sellValue(a);
-}
-
 async function openPacks(packCount, free = false) {
   lastPackCount = packCount;
   const pack = packs[state.currentPackIndex];
@@ -3493,6 +3609,8 @@ async function openPacks(packCount, free = false) {
     free = true;
     packCount = 1;
   }
+  // Hard cap on bulk opens: never more than BULK_MAX packs at once.
+  if (packCount > BULK_MAX) packCount = BULK_MAX;
   lastOpenFree = free;
   const cost = free ? 0 : packCount * pack.cost;
   if (state.gems < cost) {
@@ -3523,16 +3641,6 @@ async function openPacks(packCount, free = false) {
     drawn.sort((a, b) => (RARITY_RANK[a.rarity] ?? 99) - (RARITY_RANK[b.rarity] ?? 99));
   }
 
-  // Freeze safeguard: too many cards for one reveal page. Keep only the best
-  // FREEZE_KEEP_BEST_CARDS (rarity, then edition, then sell value); the rest
-  // are discarded. Handled after the Signed claims below (auto-collected).
-  let freezeDiscarded = 0;
-  if (drawn.length > FREEZE_CARD_LIMIT) {
-    drawn.sort(compareCardQuality);
-    freezeDiscarded = drawn.length - FREEZE_KEEP_BEST_CARDS;
-    drawn.length = FREEZE_KEEP_BEST_CARDS;
-  }
-
   // Save the drawn cards right away so a refresh mid-open can recover them
   // (saved again after Signed claims below, in case any editions changed).
   savePendingDrawnCards(drawn);
@@ -3558,18 +3666,6 @@ async function openPacks(packCount, free = false) {
         c.editions = list;
       }
     });
-  }
-
-  if (freezeDiscarded > 0) {
-    // Oversized open: skip the reveal page entirely (it would freeze) and
-    // auto-collect the best cards that were kept. The rest are discarded.
-    const added = addDrawnToCollection(drawn); // also clears the saved pending cards
-    pendingCards = [];
-    totalCards = 0;
-    revealedCount = 0;
-    showToast(`That bulk open was too large to display - automatically collected your ${added} best card${added === 1 ? '' : 's'} and discarded ${freezeDiscarded} other${freezeDiscarded === 1 ? '' : 's'}.`, 'warn');
-    closeReveal();
-    return;
   }
 
   // Go to the pack-opening page (its own view, like Accounts/Admin)
@@ -3860,7 +3956,7 @@ function init() {
   loadPool();
   loadPacks();
   clampPackIndex();
-  bulkQty = state.bulkQty || BULK_DEFAULT;
+  bulkQty = Math.max(BULK_MIN, Math.min(BULK_MAX, state.bulkQty || BULK_DEFAULT));
   // Apply any gem regeneration that has elapsed
   regenerateGems();
   renderHeader();
@@ -3892,8 +3988,8 @@ function init() {
   $('#qty-input').addEventListener('input', () => {
     const val = parseInt($('#qty-input').value, 10);
     if (isNaN(val)) return;
-    bulkQty = Math.max(BULK_MIN, val);
-    // Manual entry is capped at what the player can afford (no fixed max)
+    // Manual entry is capped at BULK_MAX and at what the player can afford
+    bulkQty = Math.max(BULK_MIN, Math.min(BULK_MAX, val));
     const maxAffordable = maxAffordableBulkPacks();
     if (bulkQty > maxAffordable) bulkQty = Math.max(BULK_MIN, maxAffordable);
     state.bulkQty = bulkQty;
@@ -4146,26 +4242,26 @@ function init() {
 }
 
 // Most bulk packs the player can currently afford for the selected pack
-// (unlimited for a free pack). This replaces the old hard cap of 20.
+// (Infinity for free packs; callers clamp the actual quantity to BULK_MAX).
 function maxAffordableBulkPacks() {
   const pack = currentPack();
   if (!pack || !pack.cost) return Infinity;
   return Math.floor(state.gems / pack.cost);
 }
 
-// Bulk All: set the bulk quantity to as many packs of the selected pack
-// as the current gem balance affords - it only sets the number, the
-// player still presses Bulk Open to actually open them. Recomputed at
-// click time, so gem regen that landed while the controls were open is
-// included. Any remainder smaller than one pack's cost stays untouched.
+// Bulk All: set the bulk quantity to as many packs as the player can afford,
+// capped at BULK_MAX. It only sets the number; the player still presses Bulk
+// Open to actually open them. Recomputed at click time.
 function bulkAll() {
-  const count = maxAffordableBulkPacks();
-  if (!isFinite(count)) return; // free pack: "all" is meaningless, button is hidden
-  if (count < 1) {
+  const affordable = maxAffordableBulkPacks();
+  if (!isFinite(affordable)) return; // free pack: "all" is meaningless, button is hidden
+  if (affordable < 1) {
     showToast('Not enough {gem} for even one pack!', 'warn');
     updateBulkLabel();
     return;
   }
+  const count = Math.min(BULK_MAX, affordable);
+  if (affordable > BULK_MAX) showToast(`Bulk open is limited to ${BULK_MAX} packs.`, 'info');
   bulkQty = count;
   state.bulkQty = bulkQty;
   save();
@@ -4174,6 +4270,11 @@ function bulkAll() {
 
 function changeBulkQty(delta) {
   const next = bulkQty + delta;
+  if (delta > 0 && next > BULK_MAX) {
+    showToast(`Bulk open is limited to ${BULK_MAX} packs!`, 'warn');
+    updateBulkLabel();
+    return;
+  }
   if (delta > 0 && next > maxAffordableBulkPacks()) {
     showToast('Not enough {gem} for that many packs!', 'warn');
     updateBulkLabel();
@@ -4191,8 +4292,8 @@ function updateBulkLabel() {
   // Clamp the quantity to what is currently affordable (e.g. after switching
   // to a pricier pack or spending gems), but never below BULK_MIN.
   const maxAfford = maxAffordableBulkPacks();
-  if (bulkQty > maxAfford) {
-    bulkQty = Math.max(BULK_MIN, maxAfford);
+  if (bulkQty > maxAfford || bulkQty > BULK_MAX) {
+    bulkQty = Math.max(BULK_MIN, Math.min(BULK_MAX, maxAfford));
     state.bulkQty = bulkQty;
   }
   qtyValueEl.textContent = bulkQty;
@@ -4204,7 +4305,7 @@ function updateBulkLabel() {
   if (costEl) costEl.innerHTML = `${bulkQty} packs | ${totalCost} ${GEM_ICON}`;
   // "+" is disabled when one more pack would cost more gems than the player has
   const plusBtn = $('#qty-plus');
-  if (plusBtn) plusBtn.disabled = packCost > 0 && (bulkQty + 1) * packCost > state.gems;
+  if (plusBtn) plusBtn.disabled = bulkQty >= BULK_MAX || (packCost > 0 && (bulkQty + 1) * packCost > state.gems);
   const minusBtn = $('#qty-minus');
   if (minusBtn) minusBtn.disabled = bulkQty <= BULK_MIN;
   // Bulk All button: shows how many packs the whole balance affords.
@@ -4212,9 +4313,10 @@ function updateBulkLabel() {
   const bulkAllBtn = $('#bulk-all-btn');
   if (bulkAllBtn) {
     if (packCost > 0 && isFinite(maxAfford)) {
-      const allCost = maxAfford * packCost;
+      const allCount = Math.min(BULK_MAX, maxAfford);
+      const allCost = allCount * packCost;
       bulkAllBtn.innerHTML = maxAfford >= 1
-        ? `Bulk All | ${maxAfford} pack${maxAfford === 1 ? '' : 's'} | ${allCost} ${GEM_ICON}`
+        ? `Bulk All | ${allCount} pack${allCount === 1 ? '' : 's'} | ${allCost} ${GEM_ICON}`
         : 'Bulk All';
       bulkAllBtn.disabled = maxAfford < 1;
       bulkAllBtn.style.display = '';

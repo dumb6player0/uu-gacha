@@ -1688,3 +1688,69 @@ body.reveal-active #reveal-page { padding-top: 28px; }
 .pack-pool-card .card-name { font-size: 0.8rem; margin: 0 0 2px; }
 .pack-pool-card .card-type { font-size: 0.62rem; margin-bottom: 0; color: var(--muted); }
 .pack-pool-chance { font-size: 0.72rem; color: var(--accent); font-weight: 800; margin-top: 6px; }
+
+/* ---------- Trading: post-listing modal + card picker popup ---------- */
+.trade-post-dialog { width: min(560px, 94vw); }
+.trade-post-title { margin-bottom: 10px; }
+.trade-post-actions { margin-top: 14px; display: flex; justify-content: flex-end; }
+
+.trade-card-picker-modal { z-index: 3200; } /* stacks on top of the post/respond modals */
+.trade-picker-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(760px, 96vw);
+  max-height: 84vh;
+  overflow: hidden;
+}
+.trade-picker-top {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  flex: none;
+}
+.trade-picker-top input[type="text"] { flex: 1; min-width: 150px; }
+.trade-picker-top select { font-size: 0.78rem; }
+.trade-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 10px;
+  overflow-y: auto;
+  padding: 2px 4px 2px 2px;
+  flex: 1;
+  align-content: start;
+}
+.trade-picker-grid .picker-card { cursor: pointer; position: relative; }
+.trade-picker-grid .picker-card:hover { border-color: var(--accent); }
+.trade-picker-grid .picker-card.selected { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
+.picker-card .card-name { font-size: 0.7rem; margin-top: 4px; }
+.picker-card .card-type { font-size: 0.58rem; color: var(--muted); margin: 0; }
+.picker-card .card-art { width: 48px; height: 48px; margin: 6px 0 2px; }
+.picker-card-count {
+  position: absolute;
+  top: 4px; left: 4px;
+  background: rgba(0, 0, 0, 0.72);
+  border: 1px solid #404040;
+  padding: 1px 5px;
+  font-size: 0.62rem;
+  color: var(--text);
+}
+.picker-card-sel {
+  position: absolute;
+  top: 4px; right: 4px;
+  background: var(--accent);
+  color: #000;
+  font-size: 0.62rem;
+  font-weight: 800;
+  padding: 1px 5px;
+}
+.trade-picker-bottom {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #404040;
+  flex: none;
+}
+.trade-picker-empty { grid-column: 1 / -1; color: var(--muted); font-size: 0.8rem; }
