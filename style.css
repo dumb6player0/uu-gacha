@@ -155,6 +155,7 @@ button { border-radius: 0 !important; }
   border: 1px solid #404040;
   box-shadow: var(--shadow);
   flex: none;
+  position: relative; /* anchor for the gem-pod dropdown */
 }
 
 .stat {
@@ -186,6 +187,52 @@ button { border-radius: 0 !important; }
   background: #404040;
   margin: 0 4px;
 }
+
+/* Gem pod: clickable gem stat that opens the daily-login dropdown */
+.gem-stat { position: relative; }
+.gem-pod {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  border: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  padding: 0;
+}
+.gem-pod .gem-icon { vertical-align: -0.2em; }
+.gem-pod-caret { font-size: 0.6rem; color: var(--muted); }
+
+.gem-dropdown {
+  position: absolute;
+  top: 100%;
+  right: -6px;
+  z-index: 2600;
+  background: var(--panel);
+  border: 1px solid #404040;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  min-width: 210px;
+  padding: 8px 10px;
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+  box-sizing: border-box;
+}
+.gem-dropdown.open { display: flex; }
+.gem-dropdown-row { display: flex; justify-content: space-between; gap: 10px; font-size: 0.78rem; align-items: center; }
+.gem-dropdown-row span:first-child { color: var(--muted); white-space: nowrap; }
+.gem-dropdown-btn {
+  background: var(--accent);
+  color: #000;
+  font-weight: 800;
+  padding: 4px 10px;
+  border: none;
+  cursor: pointer;
+}
+.gem-dropdown-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.gem-dropdown-note { color: var(--muted); font-size: 0.68rem; text-align: center; }
 
 .header-actions {
   display: flex;

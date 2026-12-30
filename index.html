@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>UU Gacha</title>
-  <link rel="stylesheet" href="style.css?v=80" />
+  <link rel="stylesheet" href="style.css?v=81" />
 </head>
 <body>
   <div class="game-container">
@@ -18,11 +18,22 @@
       </div>
       <div class="header-right">
       <div class="player-stats">
-        <div class="stat">
-          <span class="stat-label"><img class="gem-icon" src="assets/diamond.png" alt="Gems" /></span>
-          <span class="stat-value" id="gems">500</span>
+        <div class="stat gem-stat">
+          <button type="button" class="gem-pod" id="gem-pod" title="Gems" aria-haspopup="true" aria-expanded="false">
+            <img class="gem-icon" src="assets/diamond.png" alt="Gems" />
+            <span class="stat-value" id="gems">500</span>
+            <span class="gem-pod-caret">&#9662;</span>
+          </button>
           <span class="stat divider"></span>
           <span class="regen-timer" id="regen-timer">Next <img class="gem-icon" src="assets/diamond.png" alt="gem" /> in 0:00</span>
+        </div>
+        <div class="gem-dropdown" id="gem-dropdown" style="display:none;">
+          <div class="gem-dropdown-row">
+            <span>Daily Login</span>
+            <span id="daily-gems-amount">+1100 <img class="gem-icon" src="assets/diamond.png" alt="Gems" /></span>
+          </div>
+          <button type="button" class="gem-dropdown-btn" id="claim-daily-gems-btn">Claim</button>
+          <div class="gem-dropdown-note" id="gem-streak-text">Streak: 0 days (max 14, +100 per day)</div>
         </div>
       </div>
       <div class="header-middle">
@@ -31,7 +42,6 @@
       </div>
       <div class="header-actions">
         <button class="btn btn-outline header-btn invite-btn" id="invite-claim-btn" style="display:none;">Invite +500 <img class="gem-icon" src="assets/diamond.png" alt="Gems" /></button>
-        <button class="btn btn-outline header-btn" id="daily-gems-btn">Daily <img class="gem-icon" src="assets/diamond.png" alt="Gems" /> +1000</button>
       </div>
       </div>
     </header>
@@ -593,6 +603,6 @@
   </div>
 
   <script src="config.js?v=1"></script>
-  <script src="script.js?v=83"></script>
+  <script src="script.js?v=84"></script>
 </body>
 </html>

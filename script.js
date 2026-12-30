@@ -14,6 +14,9 @@ const BULK_MAX = 50;           // hard max packs per bulk open (also caps the Bu
 const BULK_DEFAULT = 5;
 const GEM_CAP = 5000;
 const REGEN_INTERVAL_MS = 10000; // 1 gem every 10 seconds
+// Daily login gem reward: base + 100 gems per consecutive day (capped at DAILY_STREAK_CAP days).
+const BASE_DAILY_REWARD = 1000;
+const DAILY_STREAK_CAP = 14;
 // Diamond icon shown wherever the word "Gem(s)" would appear. In toast
 // messages use the literal token {gem} (see showToast) so user-entered
 // text stays escaped.
@@ -683,6 +686,7 @@ let state = {
   bulkQty: 5,     // current bulk-open pack quantity
   lastDailyLogin: '', // YYYY-MM-DD
   lastDailyPack: '',  // YYYY-MM-DD
+  dailyStreak: 0,     // consecutive daily-login days (capped at DAILY_STREAK_CAP)
   currentPackIndex: 0, // index into PACKS array
   discord: '',         // linked Discord username (local-only label, not verified)
 };
@@ -1202,6 +1206,7 @@ function confirmSellAllDuplicates() {
 
 function renderHeader() {
   $('#gems').textContent = state.gems;
+  renderDailyLoginDropdown();
   // My Collection progress: % complete + unique cards owned / total cards in pool
   const unique = new Set(state.collection.map(c => c.name + '||' + editionsKey(c))).size;
   const totalCards = TOTAL_UNIQUE_CARDS || 0;
@@ -1477,6 +1482,7 @@ function defaultGameState() {
     bulkQty: BULK_DEFAULT,
     lastDailyLogin: '',
     lastDailyPack: '',
+    dailyStreak: 0,
     currentPackIndex: 0,
     discord: '',
     discordAvatar: '',
@@ -1541,8 +1547,6 @@ function applyStateToUI() {
   renderCollection(activeFilter);
   updateBulkLabel();
   updateRegenTimer();
-  const gemsBtn = $('#daily-gems-btn');
-  if (gemsBtn) gemsBtn.style.display = dailyLoginAvailable() ? '' : 'none';
 }
 
 function linkDiscord(username) {
@@ -4126,9 +4130,28 @@ function init() {
     }
   });
 
-  // Daily login: one-time +1000 gems per day (top-bar button)
-  $('#daily-gems-btn').addEventListener('click', claimDailyLogin);
-  if (!dailyLoginAvailable()) $('#daily-gems-btn').style.display = 'none';
+  // Daily login: gem-pod dropdown (top bar)
+  const gemPod = $('#gem-pod');
+  const gemDropdown = $('#gem-dropdown');
+  if (gemPod && gemDropdown) {
+    gemPod.addEventListener('click', (e) => {
+      e.stopPropagation();
+      gemDropdown.classList.toggle('open');
+      gemPod.setAttribute('aria-expanded', gemDropdown.classList.contains('open') ? 'true' : 'false');
+    });
+    document.addEventListener('click', (e) => {
+      if (!gemPod.contains(e.target) && !gemDropdown.contains(e.target)) {
+        gemDropdown.classList.remove('open');
+        gemPod.setAttribute('aria-expanded', 'false');
+      }
+    });
+  }
+  const claimDailyBtn = $('#claim-daily-gems-btn');
+  if (claimDailyBtn) claimDailyBtn.addEventListener('click', () => {
+    claimDailyLogin();
+    if (gemDropdown) gemDropdown.classList.remove('open');
+    if (gemPod) gemPod.setAttribute('aria-expanded', 'false');
+  });
 
   // Pack navigation: switch between packs with the < > buttons, with a
   // smooth swipe - the old pack slides out, then the new one slides in
@@ -4373,20 +4396,45 @@ function todayKey() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+function yesterdayKey() {
+  const d = new Date(Date.now() - 86400000);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+// Reward for the next daily-login claim: base + 100 per consecutive day (capped).
+function nextDailyReward() {
+  return BASE_DAILY_REWARD + Math.min((state.dailyStreak || 0) + 1, DAILY_STREAK_CAP) * 100;
+}
+
 function dailyLoginAvailable() {
   return state.lastDailyLogin !== todayKey();
 }
 
+// Keep the gem-pod dropdown (amount, claim button, streak) in sync.
+function renderDailyLoginDropdown() {
+  const amountEl = $('#daily-gems-amount');
+  if (amountEl) amountEl.innerHTML = dailyLoginAvailable() ? `+${nextDailyReward()} ${GEM_ICON}` : 'Claimed today';
+  const claimBtn = $('#claim-daily-gems-btn');
+  if (claimBtn) claimBtn.style.display = dailyLoginAvailable() ? '' : 'none';
+  const streakEl = $('#gem-streak-text');
+  if (streakEl) {
+    const s = state.dailyStreak || 0;
+    streakEl.textContent = `Streak: ${s} day${s === 1 ? '' : 's'} (max ${DAILY_STREAK_CAP}, +100/day)`;
+  }
+}
+
 function claimDailyLogin() {
   if (!dailyLoginAvailable()) return;
+  // Consecutive-day streak: +1 when claimed yesterday, reset otherwise.
+  state.dailyStreak = (state.lastDailyLogin === yesterdayKey() ? (state.dailyStreak || 0) : 0) + 1;
+  if (state.dailyStreak > DAILY_STREAK_CAP) state.dailyStreak = DAILY_STREAK_CAP;
+  const reward = BASE_DAILY_REWARD + state.dailyStreak * 100;
   state.lastDailyLogin = todayKey();
-  state.gems += 1000;
+  state.gems += reward;
   save();
-  // Hide the header button after claiming
-  const btn = $('#daily-gems-btn');
-  if (btn) btn.style.display = 'none';
+  renderHeader();
   updateRegenTimer();
-  showToast('Daily login: +1000 {gem}!', 'success');
+  showToast(`Daily login (day ${state.dailyStreak}): +${reward} {gem}!`, 'success');
 }
 
 function dailyPackAvailable() {
