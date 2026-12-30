@@ -1376,6 +1376,41 @@ body.reveal-active #reveal-page { padding-top: 28px; }
 }
 .collection-card:hover { transform: translateY(-4px); border-color: var(--accent); }
 
+/* ---------- Owned / Missing / All / Favourited badges ---------- */
+.collection-card-missing {
+  opacity: 0.55;
+  filter: grayscale(0.5);
+  cursor: default;
+}
+.collection-card-missing:hover { transform: none; border-color: #404040; }
+.fav-badge, .missing-badge {
+  position: absolute;
+  font-size: 0.7rem;
+  font-weight: 800;
+  border-radius: 6px;
+  letter-spacing: 0.3px;
+  line-height: 1;
+}
+.fav-badge {
+  top: 10px; left: 10px;
+  background: #ffd700; color: #402500; padding: 2px 8px;
+}
+.missing-badge {
+  top: 10px; right: 10px;
+  background: rgba(255,255,255,0.12); color: #c9c9c9; padding: 2px 8px; border: 1px solid #555;
+}
+
+/* ---------- Star in card detail menu ---------- */
+.detail-fav-btn {
+  position: absolute; top: 14px; right: 14px;
+  width: 30px; height: 30px; border-radius: 50%;
+  border: 1px solid #666; background: #121212; color: #b0b0b0;
+  font-size: 1rem; line-height: 30px; text-align: center;
+  cursor: pointer; z-index: 5;
+}
+.detail-fav-btn:hover { color: #ffd700; border-color: #ffd700; }
+.detail-fav-btn.favourited { color: #ffd700; border-color: #ffd700; }
+
 #pagination-controls {
   display: flex;
   align-items: center;

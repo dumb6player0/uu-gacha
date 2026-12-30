@@ -687,6 +687,7 @@ let state = {
   lastDailyLogin: '', // YYYY-MM-DD
   lastDailyPack: '',  // YYYY-MM-DD
   dailyStreak: 0,     // consecutive daily-login days (capped at DAILY_STREAK_CAP)
+  favourites: [],     // favourited card keys: 'name||editionKey' (from the card detail star)
   currentPackIndex: 0, // index into PACKS array
   discord: '',         // linked Discord username (local-only label, not verified)
 };
@@ -807,23 +808,38 @@ function matchesCollectionSearch(card, query) {
   return terms.every(t => haystack.includes(t));
 }
 
+/* ---------- Favourites ---------- */
+function favKey(card) { return card.name + '||' + editionsKey(card); }
+function isFavourited(card) { return Array.isArray(state.favourites) && state.favourites.includes(favKey(card)); }
+function toggleFavourite(card) {
+  if (!Array.isArray(state.favourites)) state.favourites = [];
+  const k = favKey(card);
+  const i = state.favourites.indexOf(k);
+  if (i >= 0) state.favourites.splice(i, 1); else state.favourites.push(k);
+  save();
+  return i < 0; // true when it was just added
+}
+
 function renderCollection(filter) {
   if (filter === undefined) filter = 'all';
   const grid = $('#collection-grid');
   const empty = $('#empty-collection');
   grid.innerHTML = '';
 
-  // Rarity filter + edition filter combine (both must match).
+  // Rarity filter + edition filter + own-filter combine (all must match).
   // Edition filter: 'all' = any, 'standard' = no edition, otherwise exact edition.
+  // Own filter: 'all' = owned + missing, 'owned' = collection only,
+  // 'missing' = pool cards (standard) not yet obtained, 'favourited' = starred only.
   const editionFilter = (typeof activeEditionFilter !== 'undefined' && activeEditionFilter) || 'all';
   const searchQuery = (typeof collectionSearch !== 'undefined' && collectionSearch) || '';
-  const filtered = state.collection.filter(c => {
+  const ownFilter = (typeof activeOwnFilter !== 'undefined' && activeOwnFilter) || 'all';
+  const matchesMeta = c => {
     if (filter !== 'all' && c.rarity !== filter) return false;
     if (editionFilter === 'standard') { if (editionsOf(c).length) return false; }
     else if (editionFilter !== 'all' && !editionsOf(c).includes(editionFilter)) return false;
-    if (!matchesCollectionSearch(c, searchQuery)) return false;
-    return true;
-  });
+    return matchesCollectionSearch(c, searchQuery);
+  };
+  const filtered = state.collection.filter(matchesMeta);
 
   // One entry per unique card+edition-set, with a count badge (edition variants are separate)
   const entries = [];
@@ -834,6 +850,18 @@ function renderCollection(filter) {
     byName.get(key).count++;
   }
   for (const { card, count } of byName.values()) entries.push({ card, count });
+
+  if (ownFilter === 'favourited') {
+    for (let i = entries.length - 1; i >= 0; i--) if (!isFavourited(entries[i].card)) entries.splice(i, 1);
+  } else if (ownFilter === 'missing' || ownFilter === 'all') {
+    // Missing = pool cards the player has NO standard copy of; shown standard-only.
+    const ownedStandard = new Set(state.collection.filter(c => !editionsOf(c).length).map(c => c.name));
+    const missingEntries = activePool()
+      .filter(c => !ownedStandard.has(c.name) && matchesMeta({ ...c, editions: [] }))
+      .map(c => ({ card: { ...c, editions: [] }, count: 0, missing: true }));
+    if (ownFilter === 'missing') entries.length = 0;
+    entries.push(...missingEntries);
+  }
 
   // Apply sort
   switch (currentSort) {
@@ -865,9 +893,13 @@ function renderCollection(filter) {
     empty.style.display = 'block';
     empty.textContent = searchQuery.trim()
       ? `No cards match "${searchQuery.trim()}". Try a different search.`
-      : (state.collection.length === 0
-        ? 'Your collection is empty. Open some packs!'
-        : 'No cards match your filters. Try widening them.');
+      : (ownFilter === 'missing'
+        ? 'Nothing missing - you own every card (standard edition)!'
+        : (ownFilter === 'favourited'
+          ? 'No favourites yet. Click a card, then the star, to favourite it.'
+          : (state.collection.length === 0
+            ? 'Your collection is empty. Open some packs!'
+            : 'No cards match your filters. Try widening them.')));
     $('#pagination-controls').style.display = 'none';
   } else {
     empty.style.display = 'none';
@@ -876,17 +908,19 @@ function renderCollection(filter) {
     if (currentPage >= totalPages) currentPage = totalPages - 1;
     const start = currentPage * PAGE_SIZE;
     const pageEntries = entries.slice(start, start + PAGE_SIZE);
-    for (const { card, count } of pageEntries) {
+    for (const { card, count, missing } of pageEntries) {
       const item = document.createElement('div');
-      item.className = `collection-card ${rarityClass(card.rarity)}`;
-      item.style.borderColor = RARITIES[card.rarity].color;
+      item.className = `collection-card ${rarityClass(card.rarity)}${missing ? ' collection-card-missing' : ''}`;
+      item.style.borderColor = (RARITIES[card.rarity] || { color: '#404040' }).color;
       item.innerHTML = `
         ${cardArtHtml(card.rarity, card.type, card.img)}
         ${editionBadgeHtml(editionsOf(card))}
+        ${isFavourited(card) ? '<div class="fav-badge" title="Favourited">&#9733;</div>' : ''}
+        ${missing ? '<div class="missing-badge">MISSING</div>' : ''}
         <div class="card-name">${escapeHtml(card.name)}</div>
         <div class="card-type">${card.type} <span style="opacity:0.7;">x${count}</span></div>
       `;
-      item.addEventListener('click', () => openCardDetail(card, count));
+      if (!missing) item.addEventListener('click', () => openCardDetail(card, count));
       grid.appendChild(item);
     }
     const pagEl = $('#pagination-controls');
@@ -1092,6 +1126,7 @@ function openCardDetail(card, count) {
   infoEl.innerHTML = `
     <h2 class="detail-name">${escapeHtml(card.name)}</h2>
     <div class="detail-sub">${card.type} | ${card.rarity} | Owns x${n}</div>
+    <button class="detail-fav-btn${isFavourited(card) ? ' favourited' : ''}" id="detail-fav-btn" title="${isFavourited(card) ? 'Remove from favourites' : 'Favourite this card'}">&#9733;</button>
     <dl class="detail-list">
       <dt>Rarity</dt><dd><span style="color:${r.color};font-weight:800;">${card.rarity}</span> - ${formatPct(specificCardChance(card))} chance per card</dd>
       <dt>Edition</dt><dd>${editionChanceLabel(editionsOf(card))}</dd>
@@ -1103,6 +1138,14 @@ function openCardDetail(card, count) {
       <button class="btn sell-btn" id="detail-sell-btn">Sell 1 copy | +${sellValue(card)} ${GEM_ICON}</button>
       <span class="detail-sell-value">Selling removes one copy from your collection. ${n > 1 ? `You own x${n}.` : 'This is your only copy!'}</span>
     </div>`;
+  const favBtn = $('#detail-fav-btn');
+  if (favBtn) favBtn.addEventListener('click', () => {
+    const added = toggleFavourite(card);
+    favBtn.classList.toggle('favourited', added);
+    favBtn.title = added ? 'Remove from favourites' : 'Favourite this card';
+    renderCollection(activeFilter);
+    showToast(added ? 'Added to favourites' : 'Removed from favourites', 'info');
+  });
   modal.style.display = 'flex';
 }
 
@@ -1483,6 +1526,7 @@ function defaultGameState() {
     lastDailyLogin: '',
     lastDailyPack: '',
     dailyStreak: 0,
+    favourites: [],
     currentPackIndex: 0,
     discord: '',
     discordAvatar: '',
@@ -3839,6 +3883,7 @@ let totalCards = 0;
 let revealedCount = 0;
 let activeFilter = 'all';
 let activeEditionFilter = 'all'; // 'all' | 'standard' | edition name (Foil/Holo/FullArt/Golden/Signed)
+let activeOwnFilter = 'all'; // 'all' | 'owned' | 'missing' | 'favourited'
 let collectionSearch = ''; // My Collection search box text
 let lastPackCount = 1;
 let lastOpenFree = false;
@@ -4211,6 +4256,17 @@ function init() {
       $$('.edition-filters .filter-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       activeEditionFilter = btn.dataset.editionFilter;
+      currentPage = 0;
+      renderCollection(activeFilter);
+    });
+  });
+
+  // Own filter row: Owned / Missing (pool cards not yet obtained) / All / Favourited
+  $$('.own-filters .filter-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      $$('.own-filters .filter-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      activeOwnFilter = btn.dataset.ownFilter;
       currentPage = 0;
       renderCollection(activeFilter);
     });
