@@ -1510,6 +1510,13 @@ body.reveal-active #reveal-page { padding-top: 28px; }
 .confirm-title { font-size: 1.3rem; margin-bottom: 12px; }
 .confirm-message { color: var(--muted); margin-bottom: 20px; }
 .confirm-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+.sell-confirm-dont-show {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 0.8rem; color: var(--muted); margin-bottom: 6px; cursor: default;
+  text-align: left;
+}
+.sell-confirm-dont-show input { accent-color: var(--accent); }
+.sell-confirm-dont-show span { user-select: none; }
 #card-detail-art { flex-shrink: 0; display: flex; flex-direction: column; align-items: center; }
 .detail-card-face {
   width: 190px;

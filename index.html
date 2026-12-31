@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>UU Gacha</title>
-  <link rel="stylesheet" href="style.css?v=83" />
+  <link rel="stylesheet" href="style.css?v=84" />
 </head>
 <body>
   <div class="game-container">
@@ -440,6 +440,10 @@
     <div class="confirm-dialog">
       <h3 class="confirm-title">Sell All Duplicates?</h3>
       <p class="confirm-message" id="sell-confirm-message"></p>
+      <div class="sell-confirm-dont-show">
+        <input type="checkbox" id="sell-confirm-dont-show" />
+        <span>Do not show this again</span>
+      </div>
       <div class="confirm-actions">
         <button class="btn btn-outline" id="sell-confirm-cancel-btn">Cancel</button>
         <button class="btn sell-btn" id="sell-confirm-ok-btn">Sell Duplicates</button>
@@ -609,6 +613,6 @@
   </div>
 
   <script src="config.js?v=1"></script>
-  <script src="script.js?v=86"></script>
+  <script src="script.js?v=87"></script>
 </body>
 </html>

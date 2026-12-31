@@ -1215,11 +1215,24 @@ function sellAllDuplicates() {
     return;
   }
   // Ask via the centered pop-up (not the browser's top-of-screen confirm)
+  if (state.hideSellDuplicatesConfirm) {
+    // "Do not show this again" was ticked earlier: sell straight away.
+    state.collection = kept;
+    state.gems += total;
+    state.totalCardsSold = (state.totalCardsSold || 0) + soldCount;
+    state.totalGemsFromSelling = (state.totalGemsFromSelling || 0) + total;
+    save(); // persists + re-renders header (gems / pack buttons)
+    renderCollection(activeFilter);
+    showToast(`Sold ${soldCount} duplicate${soldCount === 1 ? '' : 's'} for +${total} {gem}`, 'success');
+    return;
+  }
   pendingSellAll = { kept, soldCount, total };
   $('#sell-confirm-message').innerHTML =
     `Sell <strong>${soldCount} duplicate standard card${soldCount === 1 ? '' : 's'}</strong> for <strong>+${total} ${GEM_ICON}</strong>?` +
     `<br><br>One copy of each card is kept. Edition cards are not sold.`;
   sellConfirmAction = null; // the pop-up's OK button runs the duplicates sale
+  const dontShowDup = $('#sell-confirm-dont-show');
+  if (dontShowDup) dontShowDup.checked = false;
   $('#sell-confirm-ok-btn').textContent = 'Sell Duplicates';
   $('#sell-confirm-modal').style.display = 'flex';
 }
@@ -1234,12 +1247,16 @@ function closeSellConfirm() {
 }
 
 function confirmSellConfirm() {
+  const dontShowEl = $('#sell-confirm-dont-show');
+  const suppress = !!(dontShowEl && dontShowEl.checked);
   if (sellConfirmAction) {
     const action = sellConfirmAction;
     sellConfirmAction = null;
+    if (suppress) { state.hideSellAllConfirm = true; save(); }
     action();
     return;
   }
+  if (suppress) { state.hideSellDuplicatesConfirm = true; save(); }
   confirmSellAllDuplicates();
 }
 
@@ -1550,6 +1567,8 @@ function defaultGameState() {
     totalInvitesRewarded: 0, // invite rewards claimed (500 gems each) (achievements)
     leaderboardJoined: false, // stats successfully submitted to the global board (achievements)
     bestLeaderboardRank: 0, // best (smallest) rank ever seen on the global board; 0 = unranked (achievements)
+    hideSellAllConfirm: false, // "do not show this again" for Sell All after opening cards
+    hideSellDuplicatesConfirm: false, // "do not show this again" for Sell All Duplicates
   };
 }
 
@@ -4015,6 +4034,21 @@ function sellAllDrawnCards() {
   const drawn = pendingCards;
   if (!drawn || !drawn.length) return;
   const total = drawn.reduce((sum, c) => sum + sellValue(c), 0);
+  if (state.hideSellAllConfirm) {
+    // "Do not show this again" was ticked earlier: sell straight away.
+    const count = drawn.length;
+    state.gems += total;
+    state.totalCardsSold = (state.totalCardsSold || 0) + count;
+    state.totalGemsFromSelling = (state.totalGemsFromSelling || 0) + total;
+    save(); // persists + re-renders header (gems / pack buttons)
+    clearPendingDrawnCards(); // sold - no longer needs refresh recovery
+    pendingCards = [];
+    totalCards = 0;
+    revealedCount = 0;
+    showToast(`Sold ${count} card${count === 1 ? '' : 's'} for +${total} {gem}!`, 'success');
+    closeReveal();
+    return;
+  }
   pendingSellAll = null;
   sellConfirmAction = () => {
     $('#sell-confirm-modal').style.display = 'none';
@@ -4033,6 +4067,8 @@ function sellAllDrawnCards() {
   $('#sell-confirm-message').innerHTML =
     `Sell <strong>all ${drawn.length} card${drawn.length === 1 ? '' : 's'}</strong> you just drew for <strong>+${total} ${GEM_ICON}</strong>?` +
     `<br><br>They will NOT be added to your collection.`;
+  const dontShowAll = $('#sell-confirm-dont-show');
+  if (dontShowAll) dontShowAll.checked = false;
   $('#sell-confirm-ok-btn').textContent = 'Sell All';
   $('#sell-confirm-modal').style.display = 'flex';
 }
