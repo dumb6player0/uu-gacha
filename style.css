@@ -1400,13 +1400,14 @@ body.reveal-active #reveal-page { padding-top: 28px; }
   background: rgba(255,255,255,0.12); color: #c9c9c9; padding: 2px 8px; border: 1px solid #555;
 }
 
-/* ---------- Star in card detail menu ---------- */
+/* ---------- Star button under the card image in the detail menu ---------- */
 .detail-fav-btn {
-  position: absolute; top: 14px; right: 14px;
-  width: 30px; height: 30px; border-radius: 50%;
+  margin-top: 14px;
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 14px;
+  border-radius: 8px;
   border: 1px solid #666; background: #121212; color: #b0b0b0;
-  font-size: 1rem; line-height: 30px; text-align: center;
-  cursor: pointer; z-index: 5;
+  font-size: 0.85rem; font-weight: 700; cursor: pointer;
 }
 .detail-fav-btn:hover { color: #ffd700; border-color: #ffd700; }
 .detail-fav-btn.favourited { color: #ffd700; border-color: #ffd700; }
@@ -1509,7 +1510,7 @@ body.reveal-active #reveal-page { padding-top: 28px; }
 .confirm-title { font-size: 1.3rem; margin-bottom: 12px; }
 .confirm-message { color: var(--muted); margin-bottom: 20px; }
 .confirm-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
-#card-detail-art { flex-shrink: 0; }
+#card-detail-art { flex-shrink: 0; display: flex; flex-direction: column; align-items: center; }
 .detail-card-face {
   width: 190px;
   border: 2px solid;

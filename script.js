@@ -829,7 +829,8 @@ function renderCollection(filter) {
   // Rarity filter + edition filter + own-filter combine (all must match).
   // Edition filter: 'all' = any, 'standard' = no edition, otherwise exact edition.
   // Own filter: 'all' = owned + missing, 'owned' = collection only,
-  // 'missing' = pool cards (standard) not yet obtained, 'favourited' = starred only.
+  // 'missing' = pool cards not yet obtained (any owned edition counts as owned),
+  // 'favourited' = starred only.
   const editionFilter = (typeof activeEditionFilter !== 'undefined' && activeEditionFilter) || 'all';
   const searchQuery = (typeof collectionSearch !== 'undefined' && collectionSearch) || '';
   const ownFilter = (typeof activeOwnFilter !== 'undefined' && activeOwnFilter) || 'all';
@@ -854,11 +855,17 @@ function renderCollection(filter) {
   if (ownFilter === 'favourited') {
     for (let i = entries.length - 1; i >= 0; i--) if (!isFavourited(entries[i].card)) entries.splice(i, 1);
   } else if (ownFilter === 'missing' || ownFilter === 'all') {
-    // Missing = pool cards the player has NO standard copy of; shown standard-only.
-    const ownedStandard = new Set(state.collection.filter(c => !editionsOf(c).length).map(c => c.name));
-    const missingEntries = activePool()
-      .filter(c => !ownedStandard.has(c.name) && matchesMeta({ ...c, editions: [] }))
-      .map(c => ({ card: { ...c, editions: [] }, count: 0, missing: true }));
+    // Missing = pool cards the player has no copy of; owning ANY edition
+    // (e.g. a Foil copy) counts as owning the card.
+    const ownedNames = new Set(state.collection.map(c => c.name));
+    const seenMissing = new Set();
+    const missingEntries = [];
+    for (const c of activePool()) {
+      if (ownedNames.has(c.name) || seenMissing.has(c.name)) continue;
+      if (!matchesMeta({ ...c, editions: [] })) continue;
+      seenMissing.add(c.name);
+      missingEntries.push({ card: { ...c, editions: [] }, count: 0, missing: true });
+    }
     if (ownFilter === 'missing') entries.length = 0;
     entries.push(...missingEntries);
   }
@@ -894,7 +901,7 @@ function renderCollection(filter) {
     empty.textContent = searchQuery.trim()
       ? `No cards match "${searchQuery.trim()}". Try a different search.`
       : (ownFilter === 'missing'
-        ? 'Nothing missing - you own every card (standard edition)!'
+        ? 'Nothing missing - you own every card!'
         : (ownFilter === 'favourited'
           ? 'No favourites yet. Click a card, then the star, to favourite it.'
           : (state.collection.length === 0
@@ -1102,6 +1109,7 @@ function openCardDetail(card, count) {
   const infoEl = $('#card-detail-info');
   if (!modal || !artEl || !infoEl) return;
   const r = RARITIES[card.rarity] || { color: '#94a3b8' };
+  const fav = isFavourited(card);
   artEl.innerHTML = `
     <div class="detail-card-face ${rarityClass(card.rarity)}" style="border-color:${r.color};">
       ${cardArtHtml(card.rarity, card.type, card.img)}
@@ -1110,7 +1118,8 @@ function openCardDetail(card, count) {
       <div class="card-name">${escapeHtml(card.name)}</div>
       <div class="card-type">${card.type}</div>
       <div class="card-flavor">${escapeHtml(card.flavor || '')}</div>
-    </div>`;
+    </div>
+    <button class="detail-fav-btn${fav ? ' favourited' : ''}" id="detail-fav-btn" title="${fav ? 'Remove from favourites' : 'Favourite this card'}">&#9733; <span class="detail-fav-label">${fav ? 'Favourited' : 'Favourite'}</span></button>`;
   const copies = [];
   let first = null, last = null;
   for (const c of state.collection) {
@@ -1126,7 +1135,6 @@ function openCardDetail(card, count) {
   infoEl.innerHTML = `
     <h2 class="detail-name">${escapeHtml(card.name)}</h2>
     <div class="detail-sub">${card.type} | ${card.rarity} | Owns x${n}</div>
-    <button class="detail-fav-btn${isFavourited(card) ? ' favourited' : ''}" id="detail-fav-btn" title="${isFavourited(card) ? 'Remove from favourites' : 'Favourite this card'}">&#9733;</button>
     <dl class="detail-list">
       <dt>Rarity</dt><dd><span style="color:${r.color};font-weight:800;">${card.rarity}</span> - ${formatPct(specificCardChance(card))} chance per card</dd>
       <dt>Edition</dt><dd>${editionChanceLabel(editionsOf(card))}</dd>
@@ -1143,6 +1151,8 @@ function openCardDetail(card, count) {
     const added = toggleFavourite(card);
     favBtn.classList.toggle('favourited', added);
     favBtn.title = added ? 'Remove from favourites' : 'Favourite this card';
+    const label = favBtn.querySelector('.detail-fav-label');
+    if (label) label.textContent = added ? 'Favourited' : 'Favourite';
     renderCollection(activeFilter);
     showToast(added ? 'Added to favourites' : 'Removed from favourites', 'info');
   });
