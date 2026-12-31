@@ -4243,6 +4243,11 @@ function init() {
     if (gemDropdown) gemDropdown.classList.remove('open');
     if (gemPod) gemPod.setAttribute('aria-expanded', 'false');
   });
+  // Auto-open the daily login dropdown on load when today's reward is unclaimed.
+  if (gemPod && gemDropdown && dailyLoginAvailable()) {
+    gemDropdown.classList.add('open');
+    gemPod.setAttribute('aria-expanded', 'true');
+  }
 
   // Pack navigation: switch between packs with the < > buttons, with a
   // smooth swipe - the old pack slides out, then the new one slides in
@@ -4518,11 +4523,6 @@ function renderDailyLoginDropdown() {
   if (amountEl) amountEl.innerHTML = dailyLoginAvailable() ? `+${nextDailyReward()} ${GEM_ICON}` : 'Claimed today';
   const claimBtn = $('#claim-daily-gems-btn');
   if (claimBtn) claimBtn.style.display = dailyLoginAvailable() ? '' : 'none';
-  const streakEl = $('#gem-streak-text');
-  if (streakEl) {
-    const s = state.dailyStreak || 0;
-    streakEl.textContent = `Streak: ${s} day${s === 1 ? '' : 's'} (max ${DAILY_STREAK_CAP}, +100/day)`;
-  }
 }
 
 function claimDailyLogin() {

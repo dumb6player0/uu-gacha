@@ -232,7 +232,6 @@ button { border-radius: 0 !important; }
   cursor: pointer;
 }
 .gem-dropdown-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.gem-dropdown-note { color: var(--muted); font-size: 0.68rem; text-align: center; }
 
 .header-actions {
   display: flex;
