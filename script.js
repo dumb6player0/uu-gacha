@@ -2629,13 +2629,6 @@ function closeTradePostModal() {
   $('#trade-post-note').textContent = '';
 }
 
-function syncTradePostKind() {
-  const kind = $('#trade-post-kind');
-  const row = $('#trade-post-offering-row');
-  if (!kind || !row) return;
-  row.style.display = kind.value === 'want' ? 'none' : '';
-}
-
 function renderTradePostModal() {
   const offEl = $('#trade-post-offering-selected');
   const wantEl = $('#trade-post-wanting-selected');
@@ -2643,7 +2636,6 @@ function renderTradePostModal() {
   if (wantEl) wantEl.innerHTML = tradeChipsHtml(tradeWanting, 'wanting');
   wireTradeChipRemovers(offEl);
   wireTradeChipRemovers(wantEl);
-  syncTradePostKind();
 }
 
 async function postTrade() {
