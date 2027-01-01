@@ -970,14 +970,18 @@ function renderRecentPulls() {
     list.innerHTML = '<p class="account-note">No pulls yet - open a pack!</p>';
     return;
   }
-  list.innerHTML = recent.map(c => `
+  list.innerHTML = recent.map(c => {
+    const edHtml = editionsOf(c).length
+      ? editionsOf(c).map(e => `<span class="recent-edition ed-${e.toLowerCase()}">${escapeHtml(e)}</span>`).join('')
+      : '<span class="recent-edition recent-edition-standard">Standard</span>';
+    return `
     <div class="recent-pull-row">
       <span class="recent-pull-name">${escapeHtml(c.name)}</span>
       <span class="recent-pull-rarity ${rarityClass(c.rarity)}">${escapeHtml(c.rarity)}</span>
-      ${editionsOf(c).map(e => `<span class="recent-edition ed-${e.toLowerCase()}">${escapeHtml(e)}</span>`).join('')
-        || '<span class="recent-edition recent-edition-standard">Standard</span>'}
+      <span class="recent-pull-editions">${edHtml}</span>
       <span class="recent-pull-time">${timeAgoLabel(c.pulledAt)}</span>
-    </div>`).join('');
+    </div>`;
+  }).join('');
 }
 
 /* ---------- Signed showcase (main menu, between packs and recent pulls) ----------
@@ -1553,6 +1557,7 @@ function defaultGameState() {
     lastDailyLogin: '',
     lastDailyPack: '',
     dailyStreak: 0,
+    dailyLoginCount: 0,
     favourites: [],
     currentPackIndex: 0,
     discord: '',
@@ -1565,6 +1570,7 @@ function defaultGameState() {
     totalCardsSold: 0, // cards sold by the player (achievements)
     totalGemsFromSelling: 0, // lifetime gems earned from selling (achievements)
     totalInvitesRewarded: 0, // invite rewards claimed (500 gems each) (achievements)
+    tradesPosted: 0, // trade listings posted (trading achievements)
     leaderboardJoined: false, // stats successfully submitted to the global board (achievements)
     bestLeaderboardRank: 0, // best (smallest) rank ever seen on the global board; 0 = unranked (achievements)
     hideSellAllConfirm: false, // "do not show this again" for Sell All after opening cards
@@ -2206,6 +2212,27 @@ const ACHIEVEMENTS = [
   { id: 'board-top10', name: 'Top Ten', desc: 'Reach the top 10 on the global leaderboard.', tier: 'Rare', target: 1, stat: s => (s.boardRank && s.boardRank <= 10) ? 1 : 0 },
   { id: 'board-top3', name: 'Podium Finisher', desc: 'Reach the top 3 on the global leaderboard.', tier: 'Epic', target: 1, stat: s => (s.boardRank && s.boardRank <= 3) ? 1 : 0 },
   { id: 'board-champion', name: 'Champion', desc: 'Reach #1 on the global leaderboard.', tier: 'Legendary', target: 1, stat: s => (s.boardRank === 1) ? 1 : 0 },
+  // Daily login (claimed daily gem rewards from the gem-pod dropdown)
+  { id: 'daily-login-1', name: 'Daily Reward', desc: 'Claim your daily login reward once.', tier: 'Common', target: 1, stat: s => s.dailyLoginClaims },
+  { id: 'daily-login-7', name: 'Daily Habit', desc: 'Claim your daily login reward 7 times.', tier: 'Uncommon', target: 7, stat: s => s.dailyLoginClaims },
+  { id: 'daily-login-30', name: 'Daily Legend', desc: 'Claim your daily login reward 30 times.', tier: 'Rare', target: 30, stat: s => s.dailyLoginClaims },
+  { id: 'streak-7', name: 'Streak Master', desc: 'Reach a 7-day daily login streak.', tier: 'Epic', target: 7, stat: s => s.dailyStreak },
+  { id: 'streak-14', name: 'Streak Champion', desc: 'Reach the max 14-day daily login streak.', tier: 'Legendary', target: 14, stat: s => s.dailyStreak },
+  // Trading (posted trade listings)
+  { id: 'trade-1', name: 'First Listing', desc: 'Post your first trade listing.', tier: 'Common', target: 1, stat: s => s.tradesPosted },
+  { id: 'trade-5', name: 'Active Trader', desc: 'Post 5 trade listings.', tier: 'Uncommon', target: 5, stat: s => s.tradesPosted },
+  { id: 'trade-25', name: 'Market Veteran', desc: 'Post 25 trade listings.', tier: 'Rare', target: 25, stat: s => s.tradesPosted },
+  // Leaderboard
+  { id: 'board-50', name: 'Top Fifty', desc: 'Reach the top 50 on the global leaderboard.', tier: 'Uncommon', target: 1, stat: s => (s.boardRank && s.boardRank <= 50) ? 1 : 0 },
+  // Pack opening
+  { id: 'packs-1000', name: 'Pack Legend', desc: 'Open 1,000 packs.', tier: 'Epic', target: 1000, stat: s => s.packs },
+  // Complete collection
+  { id: 'complete-collection', name: 'Full Collection', desc: 'Own every card in the pool.', tier: 'Mythic', target: 1, stat: s => (s.distinctCards >= s.totalPool && s.totalPool > 0) ? 1 : 0 },
+  // Obtaining multiple editions of the same card
+  { id: 'multi-edition-1', name: 'Edition Collector', desc: 'Own one card in 2 or more editions.', tier: 'Rare', target: 1, stat: s => s.multiEditionCards },
+  { id: 'multi-edition-5', name: 'Edition Hoarder', desc: 'Own 5 cards in 2 or more editions.', tier: 'Epic', target: 5, stat: s => s.multiEditionCards },
+  { id: 'multi-edition-15', name: 'Every Shade', desc: 'Own 15 cards in 2 or more editions.', tier: 'Legendary', target: 15, stat: s => s.multiEditionCards },
+  { id: 'editions-all-5', name: 'All Editions', desc: 'Own cards in all five special editions.', tier: 'Mythic', target: 5, stat: s => Object.keys(s.editionCounts || {}).filter(e => EDITION_ORDER.includes(e)).length },
 ];
 
 function achievementById(id) {
@@ -2240,6 +2267,11 @@ function getAchievementStats() {
     invites: state.totalInvitesRewarded || 0,
     boardRank: state.bestLeaderboardRank || 0,
     boardJoined: (state.bestLeaderboardRank > 0 || state.leaderboardJoined) ? 1 : 0,
+    dailyLoginClaims: state.dailyLoginCount || 0,
+    dailyStreak: state.dailyStreak || 0,
+    tradesPosted: state.tradesPosted || 0,
+    multiEditionCards: 0, // card names owned in 2+ different editions
+    totalPool: 0,
   };
   const names = new Set();
   const variants = new Set();
@@ -2267,6 +2299,16 @@ function getAchievementStats() {
   for (const [e, set] of Object.entries(editionNames)) s.distinctByEdition[e] = set.size;
   for (const n of variantCounts.values()) if (n > s.maxCopies) s.maxCopies = n;
   const totalPool = (typeof activePool === 'function' && activePool().length) || CARD_DB.length;
+  s.totalPool = totalPool;
+  // Card names owned in 2+ different editions (multiple-edition achievements)
+  const nameEditions = new Map();
+  for (const c of state.collection) {
+    if (!editionsOf(c).length) continue;
+    const set = nameEditions.get(c.name) || new Set();
+    for (const e of editionsOf(c)) set.add(e);
+    nameEditions.set(c.name, set);
+  }
+  s.multiEditionCards = [...nameEditions.values()].filter(set => set.size >= 2).length;
   s.poolPct = totalPool ? Math.floor(s.distinctCards / totalPool * 100) : 0;
   return s;
 }
@@ -2616,11 +2658,13 @@ async function postTrade() {
     });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) { showToast(d.error || 'Could not post listing.', 'warn'); return; }
+    state.tradesPosted = (state.tradesPosted || 0) + 1;
     tradeOffering = []; tradeWanting = [];
     renderTradePostModal();
     closeTradePostModal();
     fetchTrades();
     showToast('Trade listing posted.', 'success');
+    if (typeof checkAchievements === 'function') checkAchievements(); // trading achievements
   } catch (e) { showToast('Could not reach the trading server.', 'warn'); }
 }
 
@@ -2673,6 +2717,7 @@ function renderTradeRespondModal() {
       closeTradeRespondModal();
       showToast('Trade proposed - waiting for them to confirm.', 'success');
       fetchTrades();
+      if (typeof checkAchievements === 'function') checkAchievements(); // trading achievements
     } catch (e) { showToast('Could not reach the trading server.', 'warn'); }
   };
 }
@@ -4532,11 +4577,13 @@ function claimDailyLogin() {
   if (state.dailyStreak > DAILY_STREAK_CAP) state.dailyStreak = DAILY_STREAK_CAP;
   const reward = BASE_DAILY_REWARD + state.dailyStreak * 100;
   state.lastDailyLogin = todayKey();
+  state.dailyLoginCount = (state.dailyLoginCount || 0) + 1;
   state.gems += reward;
   save();
   renderHeader();
   updateRegenTimer();
   showToast(`Daily login (day ${state.dailyStreak}): +${reward} {gem}!`, 'success');
+  if (typeof checkAchievements === 'function') checkAchievements(); // daily login achievements
 }
 
 function dailyPackAvailable() {
