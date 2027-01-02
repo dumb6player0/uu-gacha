@@ -1275,16 +1275,8 @@ body.reveal-active #reveal-page { padding-top: 28px; }
 .profile-stat-label { color: var(--muted); font-size: 0.78rem; text-align: center; }
 .profile-stat-value { font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 #profile-settings-btn { margin-bottom: 18px; width: 100%; }
-.profile-settings {
-  border: 1px solid #404040;
-  background: var(--panel-2);
-  padding: 14px 16px;
-  margin-bottom: 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.profile-settings-title { font-size: 1rem; margin-bottom: 4px; }
+.settings-dialog { text-align: left !important; }
+.settings-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
 .settings-row {
   display: flex;
   align-items: center;

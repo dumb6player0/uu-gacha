@@ -1282,7 +1282,8 @@ function renderHeader() {
   $('#gems').textContent = state.gems;
   renderDailyLoginDropdown();
   // My Collection progress: % complete + unique cards owned / total cards in pool
-  const unique = new Set(state.collection.map(c => c.name + '||' + editionsKey(c))).size;
+  // (cards with multiple editions count as ONE card)
+  const unique = new Set(state.collection.map(c => c.name)).size;
   const totalCards = TOTAL_UNIQUE_CARDS || 0;
   const pct = totalCards > 0 ? (unique / totalCards) * 100 : 0;
   const pctText = `${Math.round(pct * 10) / 10}%`;
@@ -4209,10 +4210,10 @@ function init() {
   });
   $('#discord-unlink-btn').addEventListener('click', unlinkDiscord);
 
-  // Settings panel on the profile page: music / sound effects / suppress
-  // sell-all warnings / sign out. Persisted to your account's state.
+  // Settings popup (opened from the profile page): music / sound effects /
+  // suppress sell-all warnings / sign out. Persisted to your account's state.
   const settingsBtn = $('#profile-settings-btn');
-  const settingsPanel = $('#profile-settings');
+  const settingsModal = $('#settings-modal');
   function renderSettingsPanel() {
     const st = state.settings || {};
     const music = $('#settings-music');
@@ -4222,13 +4223,21 @@ function init() {
     const warn = $('#settings-suppress-warnings');
     if (warn) warn.checked = !!st.suppressSellWarnings;
   }
-  if (settingsBtn && settingsPanel) {
+  function closeSettingsModal() {
+    if (settingsModal) settingsModal.style.display = 'none';
+  }
+  if (settingsBtn && settingsModal) {
     settingsBtn.addEventListener('click', () => {
-      const open = settingsPanel.style.display === 'none';
-      settingsPanel.style.display = open ? '' : 'none';
-      if (open) renderSettingsPanel();
+      renderSettingsPanel();
+      settingsModal.style.display = 'flex';
     });
   }
+  const settingsCloseBtn = $('#settings-close-btn');
+  if (settingsCloseBtn) settingsCloseBtn.addEventListener('click', closeSettingsModal);
+  if (settingsModal) settingsModal.addEventListener('click', (e) => { if (e.target === settingsModal) closeSettingsModal(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && settingsModal && settingsModal.style.display !== 'none') closeSettingsModal();
+  });
   const settingsMusic = $('#settings-music');
   if (settingsMusic) settingsMusic.addEventListener('change', () => {
     if (!state.settings) state.settings = {};
@@ -4250,7 +4259,7 @@ function init() {
   const signoutBtn = $('#settings-signout-btn');
   if (signoutBtn) signoutBtn.addEventListener('click', async () => {
     await unlinkDiscord();
-    if (settingsPanel) settingsPanel.style.display = 'none';
+    closeSettingsModal();
     closeProfilePage();
     showToast('Signed out.', 'info');
   });

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>UU Gacha</title>
-  <link rel="stylesheet" href="style.css?v=88" />
+  <link rel="stylesheet" href="style.css?v=89" />
 </head>
 <body>
   <div class="game-container">
@@ -343,22 +343,6 @@
               </div>
             </div>
             <button class="btn btn-outline" id="profile-settings-btn">Settings</button>
-            <div class="profile-settings" id="profile-settings" style="display:none;">
-              <h3 class="profile-settings-title">Settings</h3>
-              <label class="settings-row">
-                <input type="checkbox" id="settings-music" />
-                <span>Music</span>
-              </label>
-              <label class="settings-row">
-                <input type="checkbox" id="settings-sfx" />
-                <span>Sound effects</span>
-              </label>
-              <label class="settings-row">
-                <input type="checkbox" id="settings-suppress-warnings" />
-                <span>Do not show sell-all warnings (and other confirmations)</span>
-              </label>
-              <button class="btn btn-outline" id="settings-signout-btn">Sign Out</button>
-            </div>
           </div>
           <div class="profile-right">
             <h3 class="profile-best-title">Best Pulls</h3>
@@ -463,6 +447,31 @@
       <div class="confirm-actions">
         <button class="btn btn-outline" id="sell-confirm-cancel-btn">Cancel</button>
         <button class="btn sell-btn" id="sell-confirm-ok-btn">Sell Duplicates</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings popup (opened from the profile menu) -->
+  <div id="settings-modal" class="card-detail-modal" style="display:none;">
+    <div class="confirm-dialog settings-dialog">
+      <button class="pack-nav-btn card-detail-close" id="settings-close-btn" title="Close">x</button>
+      <h3 class="confirm-title">Settings</h3>
+      <div class="settings-list">
+        <label class="settings-row">
+          <input type="checkbox" id="settings-music" />
+          <span>Music</span>
+        </label>
+        <label class="settings-row">
+          <input type="checkbox" id="settings-sfx" />
+          <span>Sound effects</span>
+        </label>
+        <label class="settings-row">
+          <input type="checkbox" id="settings-suppress-warnings" />
+          <span>Do not show sell-all warnings (and other confirmations)</span>
+        </label>
+      </div>
+      <div class="confirm-actions">
+        <button class="btn btn-outline" id="settings-signout-btn">Sign Out</button>
       </div>
     </div>
   </div>
@@ -629,6 +638,6 @@
   </div>
 
   <script src="config.js?v=1"></script>
-  <script src="script.js?v=91"></script>
+  <script src="script.js?v=92"></script>
 </body>
 </html>
