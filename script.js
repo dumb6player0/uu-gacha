@@ -1219,7 +1219,7 @@ function sellAllDuplicates() {
     return;
   }
   // Ask via the centered pop-up (not the browser's top-of-screen confirm)
-  if (state.hideSellDuplicatesConfirm) {
+  if (state.hideSellDuplicatesConfirm || (state.settings && state.settings.suppressSellWarnings)) {
     // "Do not show this again" was ticked earlier: sell straight away.
     state.collection = kept;
     state.gems += total;
@@ -1575,6 +1575,7 @@ function defaultGameState() {
     bestLeaderboardRank: 0, // best (smallest) rank ever seen on the global board; 0 = unranked (achievements)
     hideSellAllConfirm: false, // "do not show this again" for Sell All after opening cards
     hideSellDuplicatesConfirm: false, // "do not show this again" for Sell All Duplicates
+    settings: { music: true, sfx: true, suppressSellWarnings: false },
   };
 }
 
@@ -1732,7 +1733,7 @@ function updateDiscordPod() {
   } else {
     btn.classList.remove('discord-pod');
     btn.classList.add('btn-outline');
-    btn.textContent = 'Discord';
+    btn.textContent = 'Sign In';
   }
 }
 
@@ -4071,7 +4072,7 @@ function sellAllDrawnCards() {
   const drawn = pendingCards;
   if (!drawn || !drawn.length) return;
   const total = drawn.reduce((sum, c) => sum + sellValue(c), 0);
-  if (state.hideSellAllConfirm) {
+  if (state.hideSellAllConfirm || (state.settings && state.settings.suppressSellWarnings)) {
     // "Do not show this again" was ticked earlier: sell straight away.
     const count = drawn.length;
     state.gems += total;
@@ -4207,6 +4208,52 @@ function init() {
     else showToast('Discord server is not reachable - start it with: node discord-server.js (see DISCORD_SETUP.md)', 'warn');
   });
   $('#discord-unlink-btn').addEventListener('click', unlinkDiscord);
+
+  // Settings panel on the profile page: music / sound effects / suppress
+  // sell-all warnings / sign out. Persisted to your account's state.
+  const settingsBtn = $('#profile-settings-btn');
+  const settingsPanel = $('#profile-settings');
+  function renderSettingsPanel() {
+    const st = state.settings || {};
+    const music = $('#settings-music');
+    if (music) music.checked = st.music !== false;
+    const sfx = $('#settings-sfx');
+    if (sfx) sfx.checked = st.sfx !== false;
+    const warn = $('#settings-suppress-warnings');
+    if (warn) warn.checked = !!st.suppressSellWarnings;
+  }
+  if (settingsBtn && settingsPanel) {
+    settingsBtn.addEventListener('click', () => {
+      const open = settingsPanel.style.display === 'none';
+      settingsPanel.style.display = open ? '' : 'none';
+      if (open) renderSettingsPanel();
+    });
+  }
+  const settingsMusic = $('#settings-music');
+  if (settingsMusic) settingsMusic.addEventListener('change', () => {
+    if (!state.settings) state.settings = {};
+    state.settings.music = settingsMusic.checked;
+    save();
+  });
+  const settingsSfx = $('#settings-sfx');
+  if (settingsSfx) settingsSfx.addEventListener('change', () => {
+    if (!state.settings) state.settings = {};
+    state.settings.sfx = settingsSfx.checked;
+    save();
+  });
+  const settingsWarn = $('#settings-suppress-warnings');
+  if (settingsWarn) settingsWarn.addEventListener('change', () => {
+    if (!state.settings) state.settings = {};
+    state.settings.suppressSellWarnings = settingsWarn.checked;
+    save();
+  });
+  const signoutBtn = $('#settings-signout-btn');
+  if (signoutBtn) signoutBtn.addEventListener('click', async () => {
+    await unlinkDiscord();
+    if (settingsPanel) settingsPanel.style.display = 'none';
+    closeProfilePage();
+    showToast('Signed out.', 'info');
+  });
   $('#invite-claim-btn').addEventListener('click', claimInviteReward);
   $('#invite-copy-btn').addEventListener('click', async () => {
     const input = $('#invite-link-input');

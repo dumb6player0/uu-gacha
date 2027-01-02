@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>UU Gacha</title>
-  <link rel="stylesheet" href="style.css?v=87" />
+  <link rel="stylesheet" href="style.css?v=88" />
 </head>
 <body>
   <div class="game-container">
@@ -36,7 +36,7 @@
         </div>
       </div>
       <div class="header-middle">
-        <button class="btn btn-outline header-btn" id="accounts-btn">Discord</button>
+        <button class="btn btn-outline header-btn" id="accounts-btn">Sign In</button>
         <button class="btn btn-outline header-btn" id="admin-btn">Admin</button>
       </div>
       <div class="header-actions">
@@ -342,6 +342,23 @@
                 <span class="profile-stat-value" id="profile-stat-value">0</span>
               </div>
             </div>
+            <button class="btn btn-outline" id="profile-settings-btn">Settings</button>
+            <div class="profile-settings" id="profile-settings" style="display:none;">
+              <h3 class="profile-settings-title">Settings</h3>
+              <label class="settings-row">
+                <input type="checkbox" id="settings-music" />
+                <span>Music</span>
+              </label>
+              <label class="settings-row">
+                <input type="checkbox" id="settings-sfx" />
+                <span>Sound effects</span>
+              </label>
+              <label class="settings-row">
+                <input type="checkbox" id="settings-suppress-warnings" />
+                <span>Do not show sell-all warnings (and other confirmations)</span>
+              </label>
+              <button class="btn btn-outline" id="settings-signout-btn">Sign Out</button>
+            </div>
           </div>
           <div class="profile-right">
             <h3 class="profile-best-title">Best Pulls</h3>
@@ -612,6 +629,6 @@
   </div>
 
   <script src="config.js?v=1"></script>
-  <script src="script.js?v=90"></script>
+  <script src="script.js?v=91"></script>
 </body>
 </html>

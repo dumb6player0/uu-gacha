@@ -1274,6 +1274,26 @@ body.reveal-active #reveal-page { padding-top: 28px; }
 }
 .profile-stat-label { color: var(--muted); font-size: 0.78rem; text-align: center; }
 .profile-stat-value { font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+#profile-settings-btn { margin-bottom: 18px; width: 100%; }
+.profile-settings {
+  border: 1px solid #404040;
+  background: var(--panel-2);
+  padding: 14px 16px;
+  margin-bottom: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.profile-settings-title { font-size: 1rem; margin-bottom: 4px; }
+.settings-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  cursor: pointer;
+  user-select: none;
+}
+.settings-row input { accent-color: var(--accent); }
 .profile-best-title { font-size: 1.05rem; margin-bottom: 10px; }
 .profile-bestpulls { display: flex; align-items: center; justify-content: center; gap: 14px; }
 #profile-best-card { display: flex; flex-wrap: nowrap; justify-content: center; gap: 14px; max-width: 100%; overflow-x: auto; padding-bottom: 4px; }
